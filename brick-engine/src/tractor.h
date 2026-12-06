@@ -1,40 +1,16 @@
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
 #include <vector>
 
+#include "micromodel.h"
+#include "raycast.h"
 #include "renderer.h"
 #include "vec3.h"
 #include "world.h"
 
-// Small voxel model with its own grid. Model y = 0 is the bottom layer.
-struct VoxelModel {
-    int nx = 0, ny = 0, nz = 0;
-    std::vector<uint8_t> cells;
-
-    VoxelModel() = default;
-    VoxelModel(int x, int y, int z)
-        : nx(x), ny(y), nz(z), cells(size_t(x) * size_t(y) * size_t(z), uint8_t(Empty)) {}
-
-    uint8_t get(int x, int y, int z) const {
-        if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) return Empty;
-        return cells[(size_t(y) * size_t(nz) + size_t(z)) * size_t(nx) + size_t(x)];
-    }
-    void set(int x, int y, int z, uint8_t m) {
-        if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) return;
-        cells[(size_t(y) * size_t(nz) + size_t(z)) * size_t(nx) + size_t(x)] = m;
-    }
-    void fill(int x0, int y0, int z0, int x1, int y1, int z1, uint8_t m) {
-        for (int y = y0; y <= y1; ++y)
-            for (int z = z0; z <= z1; ++z)
-                for (int x = x0; x <= x1; ++x)
-                    set(x, y, z, m);
-    }
-};
-
 // Position on the ground (world units) and heading. Forward = (sin yaw, 0, cos yaw).
-// Model +z is forward, model +x is the vehicle's right side.
+// Tractor-local space: x to the side, y up from the ground, z forward; the pivot is in the
+// middle of the wheelbase.
 struct Pose {
     float x = 0.0f;
     float z = 0.0f;
@@ -53,24 +29,40 @@ struct TractorControls {
     bool brake = false;
 };
 
-// Body and wheels are separate voxel models: the wheels spin around their axle.
+// A large modern farm tractor in the style of a Fendt 700 Vario, at about 1:3.5 of the real
+// size, built from 3.1 mm micro-voxels. Body and wheels are separate models: the wheels spin.
 struct TractorModel {
-    VoxelModel body;
-    VoxelModel rear_wheel;
-    VoxelModel front_wheel;
+    MicroModel body;                     // in tractor-local space
+    MicroModel rear_wheel;               // centred on the hub, axle along x, outer side +x
+    MicroModel front_wheel;
+    std::vector<Vec3> collision_points;  // tractor-local, about one per occupied brick
 };
 
 TractorModel make_tractor_model();
 
-// Writes the body and the wheels into the world (use it on a copy of the static world).
-void stamp_tractor(World& world, const TractorModel& model, const Tractor& tractor);
+// The tractor as an object traced in its own space. Set world.object to it to draw it,
+// and call set() whenever the tractor moves.
+class TractorObject : public RayObject {
+public:
+    explicit TractorObject(const TractorModel& model) : model_(model) {}
+    void set(const Tractor& t) {
+        pose_ = t.pose;
+        roll_ = t.roll;
+    }
+    bool trace(const Ray& ray, float max_t, Hit& hit) const override;
 
-// True if any voxel of the tractor would overlap a solid world cell.
+private:
+    const TractorModel& model_;
+    Pose pose_;
+    float roll_ = 0.0f;
+};
+
+// True if the tractor would overlap a solid world cell.
 bool tractor_collides(const World& world, const TractorModel& model, const Pose& pose);
 
 // Advances the tractor by dt seconds. Returns true if its pose or wheels changed.
 bool step_tractor(Tractor& tractor, const World& world, const TractorModel& model,
                   const TractorControls& controls, float dt);
 
-// Two headlights at the front of the tractor, pointing forward and slightly down.
+// Two headlights at the front of the bonnet, pointing forward and slightly down.
 std::vector<SpotLight> headlights(const Pose& pose);

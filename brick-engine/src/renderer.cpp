@@ -41,9 +41,9 @@ Vec3 albedo_of(uint8_t m) {
         case FlowerPink:   return {0.90f, 0.35f, 0.55f};
         case FlowerYellow: return {0.95f, 0.78f, 0.15f};
         case FlowerWhite:  return {0.92f, 0.92f, 0.88f};
-        case TractorRed:   return {0.62f, 0.05f, 0.04f};
+        case TractorPaint: return {0.04f, 0.19f, 0.05f};  // deep tractor green
         case Tire:         return {0.03f, 0.03f, 0.03f};
-        case Rim:          return {0.85f, 0.62f, 0.08f};
+        case Rim:          return {0.42f, 0.03f, 0.02f};  // red rims
         case Headlight:    return {1.00f, 0.95f, 0.70f};
         case Brick:        return {0.55f, 0.22f, 0.15f};
         case TallGrass:    return {0.30f, 0.56f, 0.16f};
@@ -53,6 +53,8 @@ Vec3 albedo_of(uint8_t m) {
         case WheatEar:     return {0.74f, 0.55f, 0.24f};
         case WheatAwn:     return {0.82f, 0.68f, 0.38f};
         case WheatLeaf:    return {0.56f, 0.48f, 0.25f};
+        case Chassis:      return {0.055f, 0.057f, 0.062f};
+        case BlackTrim:    return {0.018f, 0.018f, 0.02f};
         default:           return {1.00f, 0.00f, 1.00f}; // magenta = unknown material
     }
 }
@@ -253,12 +255,14 @@ struct Gloss {
 
 Gloss gloss_of(uint8_t m) {
     switch (m) {
-        case Water:      return {0.02f, 0.03f, false};
-        case Glass:      return {0.04f, 0.00f, false};
-        case TractorRed: return {0.05f, 0.12f, false};
-        case Rim:        return {0.05f, 0.15f, false};
-        case Metal:      return {0.55f, 0.25f, true};
-        default:         return {0.00f, 0.00f, false};
+        case Water:        return {0.02f, 0.03f, false};
+        case Glass:        return {0.04f, 0.00f, false};
+        case TractorPaint: return {0.05f, 0.06f, false};
+        case Chassis:      return {0.04f, 0.30f, false};
+        case BlackTrim:    return {0.04f, 0.15f, false};
+        case Rim:          return {0.05f, 0.15f, false};
+        case Metal:        return {0.55f, 0.25f, true};
+        default:           return {0.00f, 0.00f, false};
     }
 }
 

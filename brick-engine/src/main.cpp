@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // Static farm plus the tractor stamped into a copy.
+    // Static farm, with the tractor as an object on top of the grid.
     World scene = make_farm_world();
     DetailGrid wheat;
     build_wheat(wheat, 0.0f, 0.0f);
@@ -32,7 +32,9 @@ int main(int argc, char** argv) {
     const TractorModel tractor_model = make_tractor_model();
     Tractor tractor;
     tractor.pose = Pose{170.0f, 230.0f, 0.0f};
-    stamp_tractor(scene, tractor_model, tractor);
+    TractorObject tractor_object(tractor_model);
+    tractor_object.set(tractor);
+    scene.object = &tractor_object;
 
     Camera camera;
     camera.position = {300.0f, 70.0f, 40.0f};

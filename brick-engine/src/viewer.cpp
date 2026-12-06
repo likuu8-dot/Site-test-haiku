@@ -142,7 +142,8 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // Scene: the static farm, plus a copy with the tractor stamped in.
+    // Scene: the static farm and a copy of it that is drawn, with the foliage moved by the
+    // wind. The tractor is not written into the grid: it is an object traced in its own space.
     // The wheat plants are micro-voxels, rebuilt every frame while the wind blows.
     DetailGrid wheat;
     build_wheat(wheat, 0.0f, 0.0f);
@@ -155,8 +156,10 @@ int main(int argc, char** argv) {
     int wind_level = 1;
     float wind_time = 0.0f;
     float wheat_timer = 0.0f;
+    TractorObject tractor_object(tractor_model);
+    tractor_object.set(tractor);
     World draw = base;
-    stamp_tractor(draw, tractor_model, tractor);
+    draw.object = &tractor_object;
 
     enum class Mode { Drive, Fly };
     Mode mode = Mode::Drive;
@@ -288,7 +291,7 @@ int main(int argc, char** argv) {
             cam = fly.to_camera(kFovDeg);
         }
 
-        // Scene for this frame: foliage blown by the wind, then the tractor on top.
+        // Scene for this frame: foliage and wheat blown by the wind, and the tractor.
         const float wind_strength = wind_strengths[wind_level];
         if (wind_strength > 0.0f) {
             wind_time += dt;
@@ -298,12 +301,12 @@ int main(int argc, char** argv) {
                 build_wheat(wheat, wind_time, wind_strength);
                 wheat_timer = 0.0f;
             }
-            stamp_tractor(draw, tractor_model, tractor);
-        } else if (tractor_moved || world_changed) {
+        } else if (world_changed) {
             draw = base;
             build_wheat(wheat, wind_time, 0.0f);
-            stamp_tractor(draw, tractor_model, tractor);
         }
+        draw.object = &tractor_object;
+        tractor_object.set(tractor);
         world_changed = world_changed || tractor_moved;
         settings.wind_time = wind_time;
         settings.wind_strength = wind_strength;

@@ -60,9 +60,7 @@ bool trace_block(const DetailBlock& b, const int cell[3], const Ray& ray, float 
     }
 }
 
-} // namespace
-
-Hit cast_ray(const World& world, const Ray& ray, float max_t) {
+Hit cast_grid(const World& world, const Ray& ray, float max_t) {
     Hit hit;
     const float kInf = std::numeric_limits<float>::infinity();
     const int dims[3] = {world.nx(), world.ny(), world.nz()};
@@ -160,4 +158,15 @@ Hit cast_ray(const World& world, const Ray& ray, float max_t) {
         normal_sign = -float(step[a]);
     }
     return hit;
+}
+
+} // namespace
+
+Hit cast_ray(const World& world, const Ray& ray, float max_t) {
+    const Hit grid = cast_grid(world, ray, max_t);
+    if (world.object) {
+        Hit obj;
+        if (world.object->trace(ray, grid.hit ? grid.t : max_t, obj)) return obj;
+    }
+    return grid;
 }

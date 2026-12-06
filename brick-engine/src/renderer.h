@@ -18,7 +18,9 @@ struct SpotLight {
     Vec3 position;
     Vec3 direction;                          // unit vector the light points to
     Vec3 intensity{900.0f, 800.0f, 600.0f};
-    float cos_cone = 0.7f;                   // cosine of the cone half-angle
+    float cos_cone = 0.7f;                   // cosine of the cone half-angle; <= -1 shines all around
+    float range = 1e9f;                      // no light beyond this distance (bricks)
+    uint8_t pass = 0;                        // what its shadow rays go through (kPassGlass, ...)
 };
 
 // Light of a time of day: sun position and colour, sun disc size and sky colours.
@@ -43,6 +45,7 @@ struct RenderSettings {
     float exposure = 1.0f;
     Lighting lighting = lighting_for(TimeOfDay::Day);
     float headlight_emission = 0.0f; // glow of the Headlight voxels, 0 = off
+    float lamp_emission = 0.0f;      // glow of the house lamps (bulbs and shades), 0 = off
     std::vector<SpotLight> spot_lights;
     float wind_time = 0.0f;      // seconds, drives the gusts that brighten the grass
     float wind_strength = 0.0f;  // 0 = calm

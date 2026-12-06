@@ -6,6 +6,7 @@
 //   Fly              W/A/S/D move relative to the view, Space/Shift up and down,
 //                    mouse looks around.
 // Both modes:  L = headlights, N = day / golden hour / dusk, V = calm / breeze / strong wind,
+//              H = lights in the house,
 //              Ctrl = faster in fly mode, Esc = release/capture mouse, Q = quit.
 // The image refines while the camera and the scene stay still. In the wind it keeps
 // a moving average of the last frames instead, so the swaying foliage stays smooth.
@@ -20,6 +21,7 @@
 #include <vector>
 
 #include "farm.h"
+#include "house.h"
 #include "raycast.h"
 #include "renderer.h"
 #include "tractor.h"
@@ -149,6 +151,10 @@ int main(int argc, char** argv) {
     build_wheat(wheat, 0.0f, 0.0f);
     World base = make_farm_world();
     base.detail = &wheat;
+    const House house = make_barn_house(kHouseOrigin);
+    mark_house_footprint(base, house);
+    const HouseObject house_object(house);
+    base.objects = {&house_object};
     const TractorModel tractor_model = make_tractor_model();
     Tractor tractor;
     tractor.pose = Pose{170.0f, 230.0f, 0.0f};
@@ -159,11 +165,13 @@ int main(int argc, char** argv) {
     TractorObject tractor_object(tractor_model);
     tractor_object.set(tractor);
     World draw = base;
-    draw.object = &tractor_object;
+    draw.objects = {&house_object, &tractor_object};
 
     enum class Mode { Drive, Fly };
     Mode mode = Mode::Drive;
     bool headlights_on = false;
+    bool house_lights_on = true;
+    const std::vector<SpotLight> lamps = house_lights(house);
     TimeOfDay time_of_day = TimeOfDay::Day;
     bool lighting_changed = false;
     float orbit = 0.0f;
@@ -218,6 +226,10 @@ int main(int argc, char** argv) {
                                 break;
                             case SDLK_l:
                                 headlights_on = !headlights_on;
+                                lighting_changed = true;
+                                break;
+                            case SDLK_h:
+                                house_lights_on = !house_lights_on;
                                 lighting_changed = true;
                                 break;
                             case SDLK_n:
@@ -305,7 +317,7 @@ int main(int argc, char** argv) {
             draw = base;
             build_wheat(wheat, wind_time, 0.0f);
         }
-        draw.object = &tractor_object;
+        draw.objects = {&house_object, &tractor_object};
         tractor_object.set(tractor);
         world_changed = world_changed || tractor_moved;
         settings.wind_time = wind_time;
@@ -315,6 +327,8 @@ int main(int argc, char** argv) {
         settings.lighting = lighting_for(time_of_day);
         settings.headlight_emission = headlights_on ? 6.0f : 0.0f;
         settings.spot_lights = headlights_on ? headlights(tractor.pose) : std::vector<SpotLight>{};
+        settings.lamp_emission = house_lights_on ? 1.0f : 0.0f;
+        if (house_lights_on) settings.spot_lights.insert(settings.spot_lights.end(), lamps.begin(), lamps.end());
 
         // Any change to the camera or the scene restarts the progressive refinement.
         const bool cam_changed = !have_last || !same_camera(cam, last_cam);

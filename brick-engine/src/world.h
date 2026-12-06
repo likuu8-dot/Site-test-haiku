@@ -39,6 +39,25 @@ enum : uint8_t {
     WheatLeaf,
     Chassis,      // dark grey frame, axles and linkage
     BlackTrim,    // black cab posts, mirrors, steps
+    // The barn house and its furniture.
+    Flint,        // flint walls with lime mortar
+    CharredWood,  // charred cedar boards (shou sugi ban)
+    RoofMetal,    // dark standing-seam roof
+    ClearGlass,   // window glass that light and rays pass through
+    Plaster,      // white walls and ceilings
+    Oak,          // oak floors and furniture
+    Fabric,       // grey sofa fabric
+    FabricLight,  // white bedding
+    FabricAccent, // ochre cushions and throws
+    Rug,          // patterned wool rug
+    KitchenUnit,  // dark green kitchen fronts
+    Worktop,      // pale stone worktops and tiles
+    Ceramic,      // white bath, basin, pots
+    LampGlow,     // light bulbs
+    LampShade,    // fabric and opal shades, glowing when the lamps are on
+    FireGlow,     // flames behind the stove door
+    Books,        // rows of book spines
+    Blocker,      // invisible, solid for the tractor: marks where objects stand
     MaterialCount,
 };
 
@@ -51,8 +70,8 @@ class World {
 public:
     // Micro-voxels for the Wheat bricks. Without it, Wheat bricks are drawn as solid bricks.
     const DetailGrid* detail = nullptr;
-    // An object traced in its own space on top of the grid, such as the tractor. Optional.
-    const RayObject* object = nullptr;
+    // Objects traced in their own space on top of the grid, such as the tractor and the house.
+    std::vector<const RayObject*> objects;
 
     World(int nx, int ny, int nz);
 

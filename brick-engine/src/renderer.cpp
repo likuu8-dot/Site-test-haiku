@@ -55,7 +55,25 @@ Vec3 albedo_of(uint8_t m) {
         case WheatLeaf:    return {0.56f, 0.48f, 0.25f};
         case Chassis:      return {0.055f, 0.057f, 0.062f};
         case BlackTrim:    return {0.018f, 0.018f, 0.02f};
-        default:           return {1.00f, 0.00f, 1.00f}; // magenta = unknown material
+        // Barn house.
+        case Flint:        return {0.50f, 0.47f, 0.40f};   // lime mortar; the stones are in albedo_at
+        case CharredWood:  return {0.028f, 0.025f, 0.022f};
+        case RoofMetal:    return {0.035f, 0.037f, 0.040f};
+        case ClearGlass:   return {0.0f, 0.0f, 0.0f};
+        case Plaster:      return {0.80f, 0.78f, 0.74f};
+        case Oak:          return {0.48f, 0.33f, 0.18f};
+        case Fabric:       return {0.30f, 0.30f, 0.29f};
+        case FabricLight:  return {0.82f, 0.80f, 0.76f};
+        case FabricAccent: return {0.55f, 0.33f, 0.08f};
+        case Rug:          return {0.55f, 0.15f, 0.10f};
+        case KitchenUnit:  return {0.10f, 0.16f, 0.14f};
+        case Worktop:      return {0.75f, 0.74f, 0.72f};
+        case Ceramic:      return {0.85f, 0.85f, 0.83f};
+        case LampGlow:     return {1.00f, 0.85f, 0.60f};
+        case LampShade:    return {0.85f, 0.78f, 0.65f};
+        case FireGlow:     return {1.00f, 0.45f, 0.12f};
+        case Books:        return {0.40f, 0.30f, 0.25f};
+        default:          return {1.00f, 0.00f, 1.00f}; // magenta = unknown material
     }
 }
 
@@ -236,6 +254,61 @@ Vec3 albedo_at(const Hit& h, const RenderSettings& s) {
         case Roof:
             a = a * (1.0f + (hash01(h.y, 11, (h.x + h.z) / 4) - 0.5f) * 0.35f + r * 0.10f); // shingle rows
             break;
+        // Barn house: h.x, h.y, h.z are micro-voxels (8 per brick) of the house model.
+        case Flint: {
+            // Knapped flint nodules in courses, set in pale lime mortar.
+            const int row = h.y >> 2;
+            const int u = h.x + h.z + row * 3;
+            const int cell = u >= 0 ? u / 5 : (u - 4) / 5;
+            if ((h.y & 3) == 0 || u - cell * 5 == 0) {
+                a = a * (1.0f + r * 0.15f);
+            } else {
+                const float k = hash01(cell, row, 5);
+                const float shade = 0.05f + 0.11f * k;
+                a = k > 0.85f ? Vec3{0.42f, 0.40f, 0.36f} : Vec3{shade, shade * 1.02f, shade * 1.08f};
+                a = a * (1.0f + r * 0.2f);
+            }
+            break;
+        }
+        case CharredWood: {
+            // Vertical boards, each a little different, with the cracked charred surface.
+            const int board = ((h.x + h.z) >> 3);
+            const bool gap = ((h.x + h.z) & 7) == 0;
+            a = a * ((gap ? 0.55f : 1.0f) * (1.0f + (hash01(board, 3, 9) - 0.5f) * 0.5f + r * 0.35f));
+            break;
+        }
+        case RoofMetal:
+            a = a * ((h.z & 31) < 2 ? 1.8f : 1.0f + r * 0.05f);   // standing seams
+            break;
+        case Oak: {
+            // Boards 1.5 bricks wide with staggered joints and grain.
+            const int board = h.x / 12;
+            const bool joint = ((h.z + board * 37) % 96) == 0 || h.x % 12 == 0;
+            const float tone = 0.8f + 0.4f * hash01(board, (h.z + board * 37) / 96, 2);
+            const float grain = 0.92f + 0.08f * std::sin(float(h.x) * 2.1f + float(h.z) * 0.13f);
+            a = a * (tone * grain * (joint ? 0.7f : 1.0f) + r * 0.05f);
+            break;
+        }
+        case Rug: {
+            // Kilim-like diamonds in cream on a rust ground.
+            const int dx = std::abs(((h.x % 24) + 24) % 24 - 12), dz = std::abs(((h.z % 24) + 24) % 24 - 12);
+            const int d = dx + dz;
+            if (d == 8 || d == 9) a = Vec3{0.80f, 0.74f, 0.60f};
+            else if (d < 3) a = Vec3{0.12f, 0.16f, 0.22f};
+            a = a * (1.0f + r * 0.2f);
+            break;
+        }
+        case Books: {
+            static const Vec3 kSpines[6] = {{0.45f, 0.10f, 0.08f}, {0.10f, 0.18f, 0.35f}, {0.70f, 0.62f, 0.45f},
+                                            {0.15f, 0.30f, 0.18f}, {0.80f, 0.78f, 0.72f}, {0.25f, 0.20f, 0.18f}};
+            a = kSpines[hash3(h.z / 3, h.y / 20, h.x / 40) % 6] * (1.0f + r * 0.1f);
+            break;
+        }
+        case Fabric:
+        case FabricLight:
+        case FabricAccent:
+            a = a * (1.0f + r * 0.08f + 0.05f * float((h.x + h.y + h.z) & 1));
+            break;
         case Wood:  a = a * (1.0f + r * 0.25f); break;
         case Stone: a = a * (1.0f + r * 0.35f); break;
         case Hay:   a = a * (1.0f + r * 0.20f); break;
@@ -262,7 +335,13 @@ Gloss gloss_of(uint8_t m) {
         case BlackTrim:    return {0.04f, 0.15f, false};
         case Rim:          return {0.05f, 0.15f, false};
         case Metal:        return {0.55f, 0.25f, true};
-        default:           return {0.00f, 0.00f, false};
+        case Oak:          return {0.04f, 0.25f, false};
+        case Ceramic:      return {0.05f, 0.05f, false};
+        case Worktop:      return {0.04f, 0.10f, false};
+        case KitchenUnit:  return {0.04f, 0.20f, false};
+        case RoofMetal:    return {0.04f, 0.45f, false};
+        case ClearGlass:   return {0.04f, 0.00f, false};
+        default:          return {0.00f, 0.00f, false};
     }
 }
 
@@ -328,8 +407,10 @@ Vec3 sun_term(const World& w, Vec3 p, Vec3 n, Rng& rng, const RenderSettings& s)
     const Vec3 l = sun_direction_sample(s.lighting, rng);
     const float ndl = dot(n, l);
     if (ndl <= 0.0f) return {};
-    if (cast_ray(w, Ray{p, l}, kFar).hit) return {};
-    return s.lighting.sun_color * (ndl / kPi);
+    // Sunlight goes through windows (losing a little) and past lamp shades.
+    const Hit h = cast_ray(w, Ray{p, l, uint8_t(kPassGlass | kPassLamps)}, kFar);
+    if (h.hit) return {};
+    return s.lighting.sun_color * (ndl / kPi * (h.crossed_glass ? 0.85f : 1.0f));
 }
 
 // Light from a spot light (headlight) with inverse-square falloff and a shadow ray.
@@ -341,19 +422,47 @@ Vec3 spot_term(const World& w, Vec3 p, Vec3 n, const SpotLight& light) {
     const Vec3 dir = to * (1.0f / dist);          // from the surface towards the light
     const float ndl = dot(n, dir);
     if (ndl <= 0.0f) return {};
-    const float cosang = dot(-dir, light.direction);
-    if (cosang < light.cos_cone) return {};
-    const float cone = std::clamp((cosang - light.cos_cone) / 0.08f, 0.0f, 1.0f);
-    if (cast_ray(w, Ray{p, dir}, dist - 0.5f).hit) return {};
+    if (dist > light.range) return {};
+    float cone = 1.0f;
+    if (light.cos_cone > -1.0f) {
+        const float cosang = dot(-dir, light.direction);
+        if (cosang < light.cos_cone) return {};
+        cone = std::clamp((cosang - light.cos_cone) / 0.08f, 0.0f, 1.0f);
+    }
+    if (cast_ray(w, Ray{p, dir, light.pass}, dist - 0.5f).hit) return {};
     return light.intensity * (ndl * cone / ((dist2 + 1.0f) * kPi));
+}
+
+// Light given off by a surface itself: headlights, lamp bulbs and shades, the stove fire.
+bool emission(uint8_t m, const RenderSettings& s, Vec3& out) {
+    switch (m) {
+        case Headlight:
+            if (s.headlight_emission <= 0.0f) return false;
+            out = kHeadlightColor * s.headlight_emission;
+            return true;
+        case LampGlow:
+            if (s.lamp_emission <= 0.0f) return false;
+            out = Vec3{1.0f, 0.82f, 0.55f} * (s.lamp_emission * 6.0f);
+            return true;
+        case LampShade:
+            if (s.lamp_emission <= 0.0f) return false;
+            out = Vec3{1.0f, 0.78f, 0.50f} * (s.lamp_emission * 1.6f);
+            return true;
+        case FireGlow:
+            out = Vec3{1.0f, 0.42f, 0.10f} * 5.0f;
+            return true;
+        default:
+            return false;
+    }
 }
 
 // Light arriving along a reflected ray: sky, terrain, or a surface lit by the sun.
 Vec3 reflected_radiance(const World& w, Vec3 p, Vec3 dir, const RenderSettings& s, Rng& rng) {
-    const Hit h = cast_ray(w, Ray{p, dir}, kFar);
+    const Hit h = cast_ray(w, Ray{p, dir, kPassGlass}, kFar);
     if (!h.hit) return miss_radiance(p, dir, s);
     if (length(h.normal) == 0.0f) return {};
-    if (h.material == Headlight && s.headlight_emission > 0.0f) return kHeadlightColor * s.headlight_emission;
+    Vec3 e;
+    if (emission(h.material, s, e)) return e;
     const Vec3 p2 = p + dir * h.t + h.normal * kSelfOffset;
     return mul(albedo_at(h, s), sun_term(w, p2, h.normal, rng, s) + s.lighting.sky_average * 0.5f);
 }
@@ -369,10 +478,21 @@ Vec3 trace_path(const World& w, const Ray& ray, const RenderSettings& s, Rng& rn
     const float fog = 1.0f - std::exp(-s.fog_density * hit.t);
     const auto haze = [&](Vec3 c) { return c * (1.0f - fog) + s.lighting.horizon * fog; };
 
-    if (hit.material == Headlight && s.headlight_emission > 0.0f)
-        return haze(kHeadlightColor * s.headlight_emission);
+    Vec3 glow;
+    if (emission(hit.material, s, glow)) return haze(glow);
 
     const Vec3 n = hit.normal;
+
+    // Window glass: a faint reflection, and the rest goes on through to what is behind it.
+    if (hit.material == ClearGlass) {
+        const float cosi = std::max(0.0f, -dot(ray.dir, n));
+        const float F = 0.04f + 0.96f * std::pow(1.0f - cosi, 5.0f);
+        const Vec3 behind = trace_path(w, Ray{ray.origin + ray.dir * hit.t, ray.dir, kPassGlass}, s, rng);
+        const Vec3 r = ray.dir - n * (2.0f * dot(ray.dir, n));
+        const Vec3 refl = reflected_radiance(w, ray.origin + ray.dir * hit.t + n * kSelfOffset, r, s, rng);
+        return haze(behind * ((1.0f - F) * 0.9f) + refl * F);
+    }
+
     const Vec3 p = ray.origin + ray.dir * hit.t + n * kSelfOffset;
     const Vec3 albedo = albedo_at(hit, s);
 
@@ -380,10 +500,15 @@ Vec3 trace_path(const World& w, const Ray& ray, const RenderSettings& s, Rng& rn
     for (const SpotLight& light : s.spot_lights) direct = direct + spot_term(w, p, n, light);
 
     const Vec3 d = cosine_hemisphere(n, rng);
-    const Hit bounce = cast_ray(w, Ray{p, d}, kFar);
+    const Hit bounce = cast_ray(w, Ray{p, d, kPassGlass}, kFar);
     Vec3 incoming;
     if (!bounce.hit) {
         incoming = miss_radiance(p, d, s, false);
+    } else if (bounce.material == FireGlow || bounce.material == Headlight) {
+        emission(bounce.material, s, incoming);
+    } else if (bounce.material == LampGlow || bounce.material == LampShade) {
+        // The lamps already shine through their point lights; counting them again here would
+        // only add bright speckles.
     } else if (length(bounce.normal) > 0.0f) {
         const Vec3 n2 = bounce.normal;
         const Vec3 p2 = p + d * bounce.t + n2 * kSelfOffset;

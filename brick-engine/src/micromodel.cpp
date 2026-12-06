@@ -1,5 +1,7 @@
 #include "micromodel.h"
 
+#include "raycast.h"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -49,6 +51,10 @@ void MicroModel::bake() {
                                                              (float(z) + 0.5f) * step};
                                     uint8_t m = 0;
                                     for (const Shape* s : near) {
+                                        // A shape only paints inside its own box.
+                                        if (p.x < s->lo.x || p.x > s->hi.x || p.y < s->lo.y || p.y > s->hi.y ||
+                                            p.z < s->lo.z || p.z > s->hi.z)
+                                            continue;
                                         const uint8_t v = s->material_at(p);
                                         if (v != kSkip) m = v;
                                     }
@@ -69,7 +75,8 @@ void MicroModel::bake() {
     shapes_.shrink_to_fit();
 }
 
-bool MicroModel::trace(Vec3 origin, Vec3 dir, float max_t, TraceHit& hit) const {
+bool MicroModel::trace(Vec3 origin, Vec3 dir, float max_t, TraceHit& hit, uint8_t pass) const {
+    hit.crossed_glass = false;
     const float kInf = std::numeric_limits<float>::infinity();
     const int dims[3] = {nx_, ny_, nz_};
     const Vec3 o = origin - lo_; // in bricks from the model corner
@@ -119,7 +126,7 @@ bool MicroModel::trace(Vec3 origin, Vec3 dir, float max_t, TraceHit& hit) const 
         const int bi = index_[size_t(brick_index(c[0], c[1], c[2]))];
         if (bi >= 0) {
             const float t_out = std::min({t_next[0], t_next[1], t_next[2], t1});
-            if (trace_brick(blocks_[size_t(bi)], c, o, dir, t, t_out, axis, hit)) return true;
+            if (trace_brick(blocks_[size_t(bi)], c, o, dir, t, t_out, axis, pass, hit)) return true;
         }
         int a = 0;
         if (t_next[1] < t_next[a]) a = 1;
@@ -136,7 +143,7 @@ bool MicroModel::trace(Vec3 origin, Vec3 dir, float max_t, TraceHit& hit) const 
 // Micro-voxel DDA inside one brick, from t_in to t_out. o is the ray origin in bricks from the
 // model corner. axis is the face the ray entered through (-1: it started inside).
 bool MicroModel::trace_brick(const Block& b, const int c[3], Vec3 o, Vec3 dir, float t_in, float t_out,
-                             int axis, TraceHit& hit) const {
+                             int axis, uint8_t pass, TraceHit& hit) const {
     const float kInf = std::numeric_limits<float>::infinity();
     const float size = 1.0f / float(kRes);
     int m[3], step[3];
@@ -161,7 +168,9 @@ bool MicroModel::trace_brick(const Block& b, const int c[3], Vec3 o, Vec3 dir, f
     float t = t_in;
     for (;;) {
         const uint8_t v = b[size_t((m[1] * kRes + m[2]) * kRes + m[0])];
-        if (v != 0) {
+        if (v != 0 && passes(pass, v)) {
+            hit.crossed_glass = hit.crossed_glass || v == ClearGlass;
+        } else if (v != 0) {
             hit.t = t;
             hit.material = v;
             hit.normal = Vec3{};

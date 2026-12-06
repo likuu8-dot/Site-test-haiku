@@ -33,9 +33,11 @@ public:
         Vec3 normal;                 // in model space
         uint8_t material = 0;
         int mx = 0, my = 0, mz = 0;  // micro-voxel that was hit
+        bool crossed_glass = false;  // went through ClearGlass that it was allowed to pass
     };
-    // Traces a ray given in model space. dir must be normalized.
-    bool trace(Vec3 origin, Vec3 dir, float max_t, TraceHit& hit) const;
+    // Traces a ray given in model space. dir must be normalized. pass: materials to go
+    // through (see passes() in raycast.h).
+    bool trace(Vec3 origin, Vec3 dir, float max_t, TraceHit& hit, uint8_t pass = 0) const;
 
     // Centres of the bricks that hold anything, in model space (for collisions).
     std::vector<Vec3> occupied_brick_centres() const;
@@ -52,7 +54,7 @@ private:
 
     int brick_index(int x, int y, int z) const { return (y * nz_ + z) * nx_ + x; }
     bool trace_brick(const Block& b, const int c[3], Vec3 o, Vec3 dir, float t_in, float t_out, int axis,
-                     TraceHit& hit) const;
+                     uint8_t pass, TraceHit& hit) const;
 
     Vec3 lo_, hi_;
     int nx_ = 0, ny_ = 0, nz_ = 0;     // size in bricks

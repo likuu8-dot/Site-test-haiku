@@ -40,7 +40,7 @@ struct TractorModel {
 
 TractorModel make_tractor_model();
 
-// The tractor as an object traced in its own space. Set world.object to it to draw it,
+// The tractor as an object traced in its own space. Add it to world.objects to draw it,
 // and call set() whenever the tractor moves.
 class TractorObject : public RayObject {
 public:

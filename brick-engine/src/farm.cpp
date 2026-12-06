@@ -72,7 +72,8 @@ struct Zone {
 };
 const Zone kReserved[] = {
     {50, 50, 150, 150},   // barn and silo
-    {230, 50, 300, 110},  // cottage
+    {262, 14, 342, 190},  // barn house
+    {198, 95, 270, 106},  // path to the house
     {210, 190, 370, 350}, // wheat field
     {15, 195, 130, 310},  // pasture
     {15, 300, 115, 383},  // pond
@@ -124,14 +125,9 @@ World make_farm_world() {
     cylinder(w, 150.0f, 100.0f, 9.0f, 1, 60, Metal);
     cylinder(w, 150.0f, 100.0f, 10.0f, 61, 62, Roof);
 
-    // Cottage with windows, a door and a chimney.
-    w.fill_box(240, 1, 60, 290, 20, 100, Sand);
-    gable_roof_ridge_x(w, 240, 290, 60, 100, 21, Roof);
-    w.fill_box(260, 1, 60, 266, 12, 60, Wood);      // door
-    w.fill_box(245, 9, 60, 252, 15, 60, Glass);     // front windows
-    w.fill_box(275, 9, 60, 282, 15, 60, Glass);
-    w.fill_box(240, 9, 70, 240, 15, 80, Glass);     // side window
-    w.fill_box(280, 21, 70, 285, 44, 75, Stone);    // chimney
+    // The barn house itself is a micro-voxel model (house.cpp), placed on this spot.
+    // A dirt path leads from the main path to its entrance on the west side.
+    w.fill_box(198, 0, 97, 269, 0, 104, Dirt);
 
     // Pasture fence: posts every 8 bricks, two rails.
     const int fx0 = 20, fx1 = 120, fz0 = 200, fz1 = 300;

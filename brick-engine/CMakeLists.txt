@@ -21,6 +21,7 @@ set(BRICK_CORE
   src/wind.cpp
   src/wheat.cpp
   src/micromodel.cpp
+  src/house.cpp
 )
 
 function(brick_warnings target)

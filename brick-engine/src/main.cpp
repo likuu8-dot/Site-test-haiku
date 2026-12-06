@@ -4,6 +4,7 @@
 #include <string>
 
 #include "farm.h"
+#include "house.h"
 #include "renderer.h"
 #include "tractor.h"
 #include "wheat.h"
@@ -29,12 +30,18 @@ int main(int argc, char** argv) {
     DetailGrid wheat;
     build_wheat(wheat, 0.0f, 0.0f);
     scene.detail = &wheat;
+    const House house = make_barn_house(kHouseOrigin);
+    mark_house_footprint(scene, house);
+    const HouseObject house_object(house);
     const TractorModel tractor_model = make_tractor_model();
     Tractor tractor;
     tractor.pose = Pose{170.0f, 230.0f, 0.0f};
     TractorObject tractor_object(tractor_model);
     tractor_object.set(tractor);
-    scene.object = &tractor_object;
+    scene.objects = {&house_object, &tractor_object};
+
+    settings.lamp_emission = 1.0f;
+    settings.spot_lights = house_lights(house);
 
     Camera camera;
     camera.position = {300.0f, 70.0f, 40.0f};

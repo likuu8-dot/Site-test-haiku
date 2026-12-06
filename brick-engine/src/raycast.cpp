@@ -134,7 +134,7 @@ Hit cast_grid(const World& world, const Ray& ray, float max_t) {
                     return hit;
                 }
             }
-        } else if (m != Empty) {
+        } else if (m != Empty && m != Blocker && !passes(ray.pass, m)) {
             hit.hit = true;
             hit.x = cell[0];
             hit.y = cell[1];
@@ -163,10 +163,14 @@ Hit cast_grid(const World& world, const Ray& ray, float max_t) {
 } // namespace
 
 Hit cast_ray(const World& world, const Ray& ray, float max_t) {
-    const Hit grid = cast_grid(world, ray, max_t);
-    if (world.object) {
-        Hit obj;
-        if (world.object->trace(ray, grid.hit ? grid.t : max_t, obj)) return obj;
+    Hit best = cast_grid(world, ray, max_t);
+    bool crossed = false;
+    for (const RayObject* obj : world.objects) {
+        Hit h;
+        const bool hit = obj->trace(ray, best.hit ? best.t : max_t, h);
+        crossed = crossed || h.crossed_glass;
+        if (hit) best = h;
     }
-    return grid;
+    best.crossed_glass = crossed;
+    return best;
 }

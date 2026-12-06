@@ -5,6 +5,63 @@
 #include <limits>
 #include <utility>
 
+#include "detail.h"
+
+namespace {
+
+// Walks the 8x8x8 micro grid of one brick, from t_in to t_out along the ray.
+// axis and sign describe the face the ray entered the brick through (axis -1: it started inside).
+bool trace_block(const DetailBlock& b, const int cell[3], const Ray& ray, float t_in, float t_out,
+                 int axis, float sign, Hit& hit, int& part) {
+    const float kInf = std::numeric_limits<float>::infinity();
+    const float size = 1.0f / float(kMicro);
+    int m[3], step[3];
+    float t_next[3], t_delta[3];
+    for (int a = 0; a < 3; ++a) {
+        const float o = ray.origin[a];
+        const float d = ray.dir[a];
+        const float local = (o + d * t_in - float(cell[a])) * float(kMicro);
+        m[a] = std::clamp(int(std::floor(local)), 0, kMicro - 1);
+        if (d > 0.0f) {
+            step[a] = 1;
+            t_next[a] = (float(cell[a]) + float(m[a] + 1) * size - o) / d;
+            t_delta[a] = size / d;
+        } else if (d < 0.0f) {
+            step[a] = -1;
+            t_next[a] = (float(cell[a]) + float(m[a]) * size - o) / d;
+            t_delta[a] = -size / d;
+        } else {
+            step[a] = 0;
+            t_next[a] = kInf;
+            t_delta[a] = kInf;
+        }
+    }
+
+    float t = t_in;
+    for (;;) {
+        const int bit = m[2] * kMicro + m[0];
+        if ((b.occupied[m[1]] >> bit) & 1u) {
+            part = int((b.part_lo[m[1]] >> bit) & 1u) | (int((b.part_hi[m[1]] >> bit) & 1u) << 1);
+            hit.t = t;
+            hit.micro = m[0] + kMicro * (m[1] + kMicro * m[2]);
+            if (axis >= 0) hit.normal[axis] = sign;
+            return true;
+        }
+        int a = 0;
+        if (t_next[1] < t_next[a]) a = 1;
+        if (t_next[2] < t_next[a]) a = 2;
+        t = t_next[a];
+        if (t > t_out) return false;
+        m[a] += step[a];
+        if (m[a] < 0 || m[a] >= kMicro) return false;
+        t_next[a] += t_delta[a];
+        axis = a;
+        sign = -float(step[a]);
+    }
+}
+
+} // namespace
+
 Hit cast_ray(const World& world, const Ray& ray, float max_t) {
     Hit hit;
     const float kInf = std::numeric_limits<float>::infinity();
@@ -65,7 +122,21 @@ Hit cast_ray(const World& world, const Ray& ray, float max_t) {
     float t = t0;
     while (t <= t1) {
         const uint8_t m = world.get(cell[0], cell[1], cell[2]);
-        if (m != Empty) {
+        if (m == Wheat && world.detail) {
+            // A brick of the wheat field: look for a plant in its micro-voxels.
+            if (const DetailBlock* b = world.detail->block(cell[0], cell[1], cell[2])) {
+                const float t_out = std::min({t_next[0], t_next[1], t_next[2], t1});
+                int part = 0;
+                if (trace_block(*b, cell, ray, t, t_out, normal_axis, normal_sign, hit, part)) {
+                    hit.hit = true;
+                    hit.x = cell[0];
+                    hit.y = cell[1];
+                    hit.z = cell[2];
+                    hit.material = world.detail->part_material[part];
+                    return hit;
+                }
+            }
+        } else if (m != Empty) {
             hit.hit = true;
             hit.x = cell[0];
             hit.y = cell[1];

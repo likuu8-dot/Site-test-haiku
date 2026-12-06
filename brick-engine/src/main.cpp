@@ -6,6 +6,7 @@
 #include "farm.h"
 #include "renderer.h"
 #include "tractor.h"
+#include "wheat.h"
 #include "world.h"
 
 // Usage: brick_engine [width] [height] [output.ppm] [samples_per_pixel]
@@ -25,6 +26,9 @@ int main(int argc, char** argv) {
 
     // Static farm plus the tractor stamped into a copy.
     World scene = make_farm_world();
+    DetailGrid wheat;
+    build_wheat(wheat, 0.0f, 0.0f);
+    scene.detail = &wheat;
     const TractorModel tractor_model = make_tractor_model();
     Tractor tractor;
     tractor.pose = Pose{170.0f, 230.0f, 0.0f};

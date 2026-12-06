@@ -48,6 +48,11 @@ Vec3 albedo_of(uint8_t m) {
         case Brick:        return {0.55f, 0.22f, 0.15f};
         case TallGrass:    return {0.30f, 0.56f, 0.16f};
         case PineLeaves:   return {0.05f, 0.20f, 0.10f};
+        // Ripe bread wheat: golden straw and ears, paler awns, dry tan leaves.
+        case WheatStem:    return {0.68f, 0.56f, 0.28f};
+        case WheatEar:     return {0.74f, 0.55f, 0.24f};
+        case WheatAwn:     return {0.82f, 0.68f, 0.38f};
+        case WheatLeaf:    return {0.56f, 0.48f, 0.25f};
         default:           return {1.00f, 0.00f, 1.00f}; // magenta = unknown material
     }
 }
@@ -209,6 +214,20 @@ Vec3 albedo_at(const Hit& h, const RenderSettings& s) {
             a = h.y >= 5 ? Vec3{0.86f, 0.68f, 0.26f} : Vec3{0.55f, 0.52f, 0.20f}; // golden ears, greener stalks
             a = a * (1.0f + r * 0.25f);
             break;
+        case WheatStem:
+        case WheatEar:
+        case WheatAwn:
+        case WheatLeaf: {
+            // Parts of the field ripen later and stay a little green; each micro-voxel
+            // gets its own small jitter. In a gust the bent plants look lighter.
+            const float green = smoothstep(0.55f, 0.8f, fbm(h.x * 0.03f + 17.0f, h.z * 0.03f, 3)) * 0.45f;
+            a = a * (1.0f - green) + Vec3{0.46f, 0.50f, 0.22f} * green;
+            const float rm = hash01(h.x * 8 + h.micro % 8, h.y * 8 + (h.micro / 8) % 8, h.z * 8 + h.micro / 64) - 0.5f;
+            a = a * (1.0f + rm * 0.22f + r * 0.08f);
+            if (s.wind_strength > 0.0f)
+                a = a * (1.0f + 0.15f * wind_gust(float(h.x), float(h.z), s.wind_time) * std::min(1.0f, s.wind_strength));
+            break;
+        }
         case BarnRed:
             a = a * (1.0f + (hash01((h.x + h.z) / 2, 7, 3) - 0.5f) * 0.25f + r * 0.06f); // vertical boards
             break;

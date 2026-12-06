@@ -22,7 +22,7 @@ enum : uint8_t {
     Glass,
     Metal,
     Hay,
-    Wheat,
+    Wheat,       // volume of the wheat field: its plants are micro-voxels (see detail.h)
     FlowerPink,
     FlowerYellow,
     FlowerWhite,
@@ -33,13 +33,22 @@ enum : uint8_t {
     Brick,
     TallGrass,
     PineLeaves,
+    WheatStem,   // parts of the wheat plants, drawn with micro-voxels
+    WheatEar,
+    WheatAwn,
+    WheatLeaf,
     MaterialCount,
 };
 
 // Dense 3D grid of bricks. Each cell stores a material id (0 = empty).
 // Layout: x is the fastest axis, then z, then y. y is "up".
+class DetailGrid;
+
 class World {
 public:
+    // Micro-voxels for the Wheat bricks. Without it, Wheat bricks are drawn as solid bricks.
+    const DetailGrid* detail = nullptr;
+
     World(int nx, int ny, int nz);
 
     int nx() const { return nx_; }

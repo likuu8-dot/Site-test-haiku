@@ -10,7 +10,8 @@ Un motor voxel scris în C++20, fără motor extern, pentru o fermă cozy făcut
 - Orizont: relief îndepărtat, cu dealuri și ceață, dincolo de fermă.
 - Vegetație: copaci de foioase, pini și mesteacăni, arbuști, iarbă înaltă, stuf, pietre.
 - Tractor: roțile se rotesc în funcție de distanța parcursă, iar farurile se aprind cu L.
-- Vânt: coroanele copacilor, tufișurile, iarba înaltă și stuful se apleacă și se leagănă, iar rafalele trec ca niște valuri peste fermă (iarba se luminează când trece rafala).
+- Grâu din voxeli mai mici: în lanul de grâu fiecare cărămidă are o grilă de 8×8×8 voxeli de 3 mm. Plantele au mărimi reale (pe baza datelor despre grâul comun): rânduri la 12,5 cm, aproximativ 430 de spice pe m², tulpini de 3 mm, înalte de 75–90 cm, spice de 8,5–10 cm cu circa 19 spiculețe, ariste de aproximativ 6 cm și câte două frunze uscate. Spicele copte se apleacă puțin, iar unele zone ale lanului sunt încă ușor verzi.
+- Vânt: coroanele copacilor, tufișurile, iarba înaltă, stuful și grâul se apleacă și se leagănă, iar rafalele trec ca niște valuri peste fermă (iarba se luminează când trece rafala).
 - Realism: fiecare cărămidă are o nuanță ușor diferită (pete de iarbă uscată și verde, frunze diferite de la un copac la altul, scânduri la hambar, spice aurii la grâu), nori procedurali, reflexii (apa are valuri mici, metalul, geamurile și vopseaua tractorului lucesc mai tare la unghiuri mici), dealuri cu pădure și pajiști.
 
 Singura dependență opțională este SDL2, pentru viewer.
@@ -26,6 +27,8 @@ Singura dependență opțională este SDL2, pentru viewer.
 | `src/farm.h/.cpp` | Scena fermei: casă, hambar, siloz, pomi, câmp, iaz, gard, flori |
 | `src/tractor.h/.cpp` | Tractorul: corp și roți ca piese separate, fizica, coliziunea, faruri |
 | `src/wind.h/.cpp` | Vântul: rafale, frunzișul și iarba care se mișcă |
+| `src/detail.h` | Grila de voxeli mai mici (8×8×8 într-o cărămidă) |
+| `src/wheat.h/.cpp` | Lanul de grâu: plantele desenate în voxeli mici, îndoite de vânt |
 | `src/main.cpp` | Randare într-un fișier PPM |
 | `src/viewer.cpp` | Viewer interactiv SDL2 |
 
@@ -82,5 +85,6 @@ Al treilea argument este un număr de cadre după care se închide, pentru teste
 - Ceață: `fog_density` în `RenderSettings`.
 - Culori: `albedo_of()` (culoarea de bază) și `albedo_at()` (variațiile per cărămidă) în `src/renderer.cpp`.
 - Luciu și reflexii: `gloss_of()`. Valurile apei: `water_normal()`. Norii: `sky()`.
+- Grâul: dimensiunile plantelor (înălțime, spic, ariste, frunze) și desimea lor în `src/wheat.cpp`, iar culorile `WheatStem`, `WheatEar`, `WheatAwn`, `WheatLeaf` în `albedo_of()`.
 - Vântul: direcția (`kWindDirX/Z`) și rafalele (`wind_gust()`) în `src/wind.h/.cpp`, cât de mult se apleacă frunzele și iarba în `make_wind_model()`, iar intensitățile tastei V în `wind_strengths` din `src/viewer.cpp`.
 - Viteza tractorului: `step_tractor()` în `src/tractor.cpp`.

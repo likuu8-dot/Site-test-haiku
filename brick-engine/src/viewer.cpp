@@ -23,6 +23,7 @@
 #include "raycast.h"
 #include "renderer.h"
 #include "tractor.h"
+#include "wheat.h"
 #include "wind.h"
 #include "world.h"
 
@@ -37,6 +38,7 @@ constexpr const char* time_names[] = {"day", "golden hour", "dusk"};
 constexpr const char* wind_names[] = {"calm", "breeze", "strong wind"};
 constexpr float wind_strengths[] = {0.0f, 1.0f, 1.8f};
 constexpr int kWindHistory = 8;               // frames averaged while the foliage moves
+constexpr float kWheatInterval = 1.0f / 15.0f; // the wheat is rebuilt 15 times a second
 
 // Free camera. Yaw turns around the Y axis, pitch looks up or down.
 // right() matches the renderer convention: right = cross(forward, up).
@@ -141,13 +143,18 @@ int main(int argc, char** argv) {
     }
 
     // Scene: the static farm, plus a copy with the tractor stamped in.
-    const World base = make_farm_world();
+    // The wheat plants are micro-voxels, rebuilt every frame while the wind blows.
+    DetailGrid wheat;
+    build_wheat(wheat, 0.0f, 0.0f);
+    World base = make_farm_world();
+    base.detail = &wheat;
     const TractorModel tractor_model = make_tractor_model();
     Tractor tractor;
     tractor.pose = Pose{170.0f, 230.0f, 0.0f};
     const WindModel wind = make_wind_model(base);
     int wind_level = 1;
     float wind_time = 0.0f;
+    float wheat_timer = 0.0f;
     World draw = base;
     stamp_tractor(draw, tractor_model, tractor);
 
@@ -286,9 +293,15 @@ int main(int argc, char** argv) {
         if (wind_strength > 0.0f) {
             wind_time += dt;
             apply_wind(draw, wind, wind_time, wind_strength);
+            wheat_timer += dt;
+            if (wheat_timer >= kWheatInterval) {
+                build_wheat(wheat, wind_time, wind_strength);
+                wheat_timer = 0.0f;
+            }
             stamp_tractor(draw, tractor_model, tractor);
         } else if (tractor_moved || world_changed) {
             draw = base;
+            build_wheat(wheat, wind_time, 0.0f);
             stamp_tractor(draw, tractor_model, tractor);
         }
         world_changed = world_changed || tractor_moved;

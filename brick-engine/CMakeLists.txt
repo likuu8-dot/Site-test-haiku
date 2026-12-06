@@ -19,6 +19,7 @@ set(BRICK_CORE
   src/farm.cpp
   src/tractor.cpp
   src/wind.cpp
+  src/wheat.cpp
 )
 
 function(brick_warnings target)

@@ -1,5 +1,7 @@
 #include "farm.h"
 
+#include "wheat.h"
+
 #include <cmath>
 #include <cstdint>
 #include <utility>
@@ -107,14 +109,8 @@ World make_farm_world() {
             else if (d2 <= 31.0f * 31.0f) w.set(x, 0, z, Sand);
         }
 
-    // Ploughed field with rows of wheat.
-    for (int z = 200; z < 340; ++z)
-        for (int x = 220; x < 360; ++x) {
-            w.set(x, 0, z, Dirt);
-            const int row = (z - 200) % 6;
-            if ((row == 3 || row == 4) && x % 2 == 0)
-                w.fill_box(x, 1, z, x, 6, z, Wheat);
-        }
+    // Ploughed soil of the wheat field. The plants themselves are micro-voxels (wheat.cpp).
+    w.fill_box(kFieldX0, 0, kFieldZ0, kFieldX1 - 1, 0, kFieldZ1 - 1, Dirt);
 
     // Barn: solid red walls with a wooden door, white trim and a gable roof.
     w.fill_box(60, 1, 60, 139, 28, 139, BarnRed);
@@ -232,5 +228,7 @@ World make_farm_world() {
         w.set(x, 1, z, colours[i % 3]);
     }
 
+    // The space the wheat plants can fill, including some room to bend in the wind.
+    mark_wheat_volume(w);
     return w;
 }

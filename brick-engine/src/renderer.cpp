@@ -84,9 +84,16 @@ Vec3 albedo_of(uint8_t m) {
         case Gravel:       return {0.48f, 0.45f, 0.40f};
         case CombineGreen: return {0.05f, 0.24f, 0.06f};
         case CombineYellow: return {0.85f, 0.62f, 0.04f};
-        case Skin:         return {0.72f, 0.50f, 0.38f};
-        case Denim:        return {0.13f, 0.20f, 0.36f};
+        case Skin:         return {0.56f, 0.36f, 0.26f};
+        case Denim:        return {0.07f, 0.11f, 0.22f};
         case Shirt:        return {0.55f, 0.12f, 0.10f};
+        case Hair:         return {0.10f, 0.065f, 0.04f};
+        case EyeWhite:     return {0.80f, 0.78f, 0.74f};
+        case Iris:         return {0.22f, 0.34f, 0.42f};
+        case Lips:         return {0.58f, 0.31f, 0.28f};
+        case Leather:      return {0.15f, 0.08f, 0.035f};
+        case Stitch:       return {0.60f, 0.45f, 0.24f};
+        case Canvas:       return {0.13f, 0.16f, 0.085f};
         default:          return {1.00f, 0.00f, 1.00f}; // magenta = unknown material
     }
 }
@@ -352,6 +359,25 @@ Vec3 albedo_at(const Hit& h, const RenderSettings& s) {
             a = a * (1.0f + r * 0.08f + (fbm(h.x * 0.1f, h.z * 0.1f, 2) - 0.5f) * 0.2f);
             break;
         case Wood:  a = a * (1.0f + r * 0.25f); break;
+        case Shirt: {
+            // Flannel plaid: dark bands across and along, black where they cross, a thin pale
+            // line through each square. Micro-voxel coordinates of the part the ray hit.
+            const int u = (((h.x + h.z) % 20) + 20) % 20, v = ((h.y % 20) + 20) % 20;
+            const bool bu = u < 7, bv = v < 7;
+            if (bu && bv) a = Vec3{0.07f, 0.05f, 0.07f};
+            else if (bu || bv) a = a * 0.45f + Vec3{0.03f, 0.03f, 0.06f};
+            else if (u == 13 || v == 13) a = Vec3{0.62f, 0.55f, 0.42f};
+            a = a * (1.0f + r * 0.08f);
+            break;
+        }
+        case Denim: {
+            // Diagonal twill and a slightly worn, uneven blue.
+            const bool twill = (((h.x + h.y + h.z) % 3) + 3) % 3 == 0;
+            a = a * ((twill ? 0.85f : 1.0f) * (1.0f + (hash01(h.x / 24, h.y / 24, h.z / 24) - 0.5f) * 0.2f) + r * 0.05f);
+            break;
+        }
+        case Skin: a = a * (1.0f + r * 0.04f + (hash01(h.x / 6, h.y / 6, h.z / 6) - 0.5f) * 0.03f); break;
+        case Hair: a = a * (1.0f + r * 0.5f); break;
         case Stone: a = a * (1.0f + r * 0.35f); break;
         case Hay:   a = a * (1.0f + r * 0.20f); break;
         case Sand:  a = a * (1.0f + r * 0.12f); break;
@@ -386,6 +412,11 @@ Gloss gloss_of(uint8_t m) {
         case KitchenUnit:  return {0.04f, 0.20f, false};
         case RoofMetal:    return {0.04f, 0.45f, false};
         case ClearGlass:   return {0.04f, 0.00f, false};
+        case EyeWhite:     return {0.04f, 0.02f, false};
+        case Iris:         return {0.04f, 0.02f, false};
+        case Skin:         return {0.03f, 0.40f, false};
+        case Leather:      return {0.04f, 0.30f, false};
+        case Lips:         return {0.03f, 0.25f, false};
         default:          return {0.00f, 0.00f, false};
     }
 }

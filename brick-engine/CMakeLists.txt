@@ -26,6 +26,7 @@ set(BRICK_CORE
   src/meadow.cpp
   src/silo.cpp
   src/combine.cpp
+  src/character.cpp
 )
 
 function(brick_warnings target)

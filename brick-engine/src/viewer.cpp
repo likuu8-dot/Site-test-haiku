@@ -4,6 +4,8 @@
 //   Drive (default)  W/S throttle and reverse, A/D steer, Space brakes,
 //                    mouse orbits the camera around the vehicle.
 //                    C switches between the combine and the tractor.
+//                    F gets out and walks (W/S, A/D turn, Shift runs); F again next to
+//                    the combine or the tractor gets in.
 //                    Combine: E starts / stops the header and the threshing (it harvests the
 //                    corn it drives through), U swings the unloading auger out / back; with
 //                    the spout over the grate of the pit by the grain bins the tank empties.
@@ -24,6 +26,7 @@
 #include <cstdlib>
 #include <vector>
 
+#include "character.h"
 #include "combine.h"
 #include "corn.h"
 #include "farm.h"
@@ -105,6 +108,26 @@ Camera follow_camera(const World& world, float x, float z, float yaw, float orbi
     return c;
 }
 
+// Round obstacles for someone on foot: the vehicles are not in the grid.
+std::vector<Obstacle> vehicle_obstacles(const Combine& c, const Tractor& t) {
+    std::vector<Obstacle> out;
+    const Frame fc(c.pose.yaw);
+    for (const float z : {0.0f, -12.0f, -24.0f, -36.0f, -48.0f}) {
+        const Vec3 p = Vec3{c.pose.x, 0.0f, c.pose.z} + fc.fwd * z;
+        out.push_back({p.x, p.z, 15.0f});
+    }
+    for (const float x : {-18.0f, -6.0f, 6.0f, 18.0f}) { // the header
+        const Vec3 p = Vec3{c.pose.x, 0.0f, c.pose.z} + fc.fwd * 33.0f + fc.side * x;
+        out.push_back({p.x, p.z, 7.0f});
+    }
+    const Frame ft(t.pose.yaw);
+    for (const float z : {-12.0f, 0.0f, 12.0f}) {
+        const Vec3 p = Vec3{t.pose.x, 0.0f, t.pose.z} + ft.fwd * z;
+        out.push_back({p.x, p.z, 10.0f});
+    }
+    return out;
+}
+
 bool same_camera(const Camera& a, const Camera& b) {
     return a.position.x == b.position.x && a.position.y == b.position.y && a.position.z == b.position.z &&
            a.target.x == b.target.x && a.target.y == b.target.y && a.target.z == b.target.z &&
@@ -180,6 +203,13 @@ int main(int argc, char** argv) {
     CombineObject combine_object(combine_model);
     combine_object.set(combine);
     bool driving_combine = true;
+    const CharacterModel character_model = make_character_model();
+    Walker walker;
+    walker.visible = false;
+    bool on_foot = false;
+    const char* foot_message = "";
+    CharacterObject person(character_model);
+    person.set(walker);
     WindModel wind = make_wind_model(base);
     int wind_level = 1;
     float wind_time = 0.0f;
@@ -188,7 +218,7 @@ int main(int argc, char** argv) {
     tractor_object.set(tractor);
     World draw = base;
     const auto scene_objects = [&]() -> std::vector<const RayObject*> {
-        return {&house_object, &bin_a, &bin_b, &leg, &tractor_object, &combine_object};
+        return {&house_object, &bin_a, &bin_b, &leg, &tractor_object, &combine_object, &person};
     };
     draw.objects = scene_objects();
 
@@ -203,7 +233,7 @@ int main(int argc, char** argv) {
     FlyCamera fly;
     fly.position = Vec3{560.0f, 70.0f, 470.0f};
     look_at(fly, Vec3{450.0f, 20.0f, 560.0f});
-    bool toggle_run = false, toggle_unload = false;
+    bool toggle_run = false, toggle_unload = false, toggle_foot = false;
 
     RenderSettings settings;
     settings.width = width;
@@ -264,7 +294,10 @@ int main(int argc, char** argv) {
                                 lighting_changed = true;
                                 break;
                             case SDLK_c:
-                                driving_combine = !driving_combine;
+                                if (!on_foot) driving_combine = !driving_combine;
+                                break;
+                            case SDLK_f:
+                                toggle_foot = true;
                                 break;
                             case SDLK_e:
                                 toggle_run = true;
@@ -319,17 +352,67 @@ int main(int argc, char** argv) {
             controls.steer = (keys[SDL_SCANCODE_D] ? 1.0f : 0.0f) - (keys[SDL_SCANCODE_A] ? 1.0f : 0.0f);
             controls.brake = keys[SDL_SCANCODE_SPACE] != 0;
 
-            if (driving_combine) {
+            const std::vector<Obstacle> obstacles = vehicle_obstacles(combine, tractor);
+            if (toggle_foot) {
+                tractor_moved = true;
+                if (on_foot) {
+                    // Get into the combine (its ladder is on the left of the cab) or the tractor,
+                    // whichever is within 5 m.
+                    const Frame fc(combine.pose.yaw);
+                    const Vec3 ladder = Vec3{combine.pose.x, 0.0f, combine.pose.z} + fc.side * 18.0f + fc.fwd * 12.0f;
+                    const float dc = std::hypot(walker.x - ladder.x, walker.z - ladder.z);
+                    const float dt_ = std::hypot(walker.x - tractor.pose.x, walker.z - tractor.pose.z) - 12.0f;
+                    if (std::min(dc, dt_) < 40.0f) {
+                        driving_combine = dc <= dt_;
+                        on_foot = false;
+                        walker.visible = false;
+                        foot_message = "";
+                    } else {
+                        foot_message = "niciun vehicul la mai putin de 5 m";
+                    }
+                } else {
+                    // Climb down on the left side of the vehicle (or the right, if that is blocked).
+                    const float x = driving_combine ? combine.pose.x : tractor.pose.x;
+                    const float z = driving_combine ? combine.pose.z : tractor.pose.z;
+                    const float yaw = driving_combine ? combine.pose.yaw : tractor.pose.yaw;
+                    const Frame f(yaw);
+                    for (const float side : {1.0f, -1.0f}) {
+                        const Vec3 p = Vec3{x, 0.0f, z} + f.side * (side * (driving_combine ? 21.0f : 14.0f)) +
+                                       f.fwd * (driving_combine ? 6.0f : 0.0f);
+                        if (!walker_blocked(base, obstacles, p.x, p.z)) {
+                            walker = Walker{};
+                            walker.x = p.x;
+                            walker.z = p.z;
+                            walker.yaw = yaw;
+                            on_foot = true;
+                            combine.speed = 0.0f;
+                            tractor.speed = 0.0f;
+                            foot_message = "";
+                            break;
+                        }
+                    }
+                    if (!on_foot) foot_message = "nu e loc sa cobori aici";
+                }
+            }
+
+            if (on_foot) {
+                WalkControls wc;
+                wc.forward = controls.throttle;
+                wc.turn = controls.steer;
+                wc.run = keys[SDL_SCANCODE_LSHIFT] != 0;
+                tractor_moved = step_walker(walker, base, obstacles, wc, dt) || tractor_moved;
+                cam = follow_camera(base, walker.x, walker.z, walker.yaw, orbit, 0.45f);
+            } else if (driving_combine) {
                 CombineControls cc;
                 cc.throttle = controls.throttle;
                 cc.steer = controls.steer;
                 cc.brake = controls.brake;
                 cc.toggle_run = toggle_run;
                 cc.toggle_unload = toggle_unload;
-                tractor_moved = step_combine(combine, base, corn, combine_model, cc, dt);
+                tractor_moved = step_combine(combine, base, corn, combine_model, cc, dt) || tractor_moved;
                 cam = follow_camera(base, combine.pose.x, combine.pose.z, combine.pose.yaw, orbit, 1.5f);
             } else {
-                tractor_moved = step_tractor(tractor, base, tractor_model, controls, dt);
+                tractor_moved = step_tractor(tractor, base, tractor_model, controls, dt) || tractor_moved;
                 cam = follow_camera(base, tractor.pose.x, tractor.pose.z, tractor.pose.yaw, orbit, 1.0f);
             }
         } else {
@@ -350,7 +433,7 @@ int main(int argc, char** argv) {
             cam = fly.to_camera(kFovDeg);
         }
 
-        toggle_run = toggle_unload = false;
+        toggle_run = toggle_unload = toggle_foot = false;
 
         // Scene for this frame: foliage and wheat blown by the wind, and the tractor.
         const float wind_strength = wind_strengths[wind_level];
@@ -370,6 +453,7 @@ int main(int argc, char** argv) {
         draw.objects = scene_objects();
         tractor_object.set(tractor);
         combine_object.set(combine);
+        person.set(walker);
         world_changed = world_changed || tractor_moved;
         settings.wind_time = wind_time;
         settings.wind_strength = wind_strength;
@@ -416,16 +500,21 @@ int main(int argc, char** argv) {
         if (title_timer >= 0.5) {
             const double avg_ms = samples_since_title > 0 ? sample_ms_acc / samples_since_title : 0.0;
             char title[400];
-            if (mode == Mode::Drive && driving_combine) {
+            if (mode == Mode::Drive && on_foot) {
+                std::snprintf(title, sizeof(title),
+                              "Pe jos | %.1f km/h%s%s | W/S mers, A/D intoarcere, Shift alergare, F urci in vehicul | %d/%d",
+                              std::fabs(walker.speed) / kBricksPerMeter * 3.6f, *foot_message ? " | " : "", foot_message,
+                              acc.samples, kMaxSamples);
+            } else if (mode == Mode::Drive && driving_combine) {
                 std::snprintf(title, sizeof(title),
                               "Combina %s | buncar %.1f / %.1f m3 | siloz %.1f m3 | recoltat %.0f m2 | %.0f km/h%s%s"
-                              " | E pornire, U descarcare, C tractor, WASD, L lumini | %d/%d",
+                              " | E pornire, U descarcare, F cobori, C tractor, WASD, L lumini | %d/%d",
                               combine.running ? "PORNITA" : "oprita", combine.grain_m3, kTankM3, combine.stored_m3,
                               combine.harvested_m2, std::fabs(combine.speed) / kBricksPerMeter * 3.6f,
                               combine.message.empty() ? "" : " | ", combine.message.c_str(), acc.samples, kMaxSamples);
             } else {
                 std::snprintf(title, sizeof(title),
-                              "Brick Farm [%s, %s, %s%s] sample %d/%d, %.0f ms | Tab mode, C combina, L lights, N time, V wind, WASD, Esc, Q",
+                              "Brick Farm [%s, %s, %s%s] sample %d/%d, %.0f ms | Tab mode, C combina, F cobori, L lights, N time, V wind, WASD, Esc, Q",
                               mode == Mode::Drive ? "tractor" : "fly", time_names[int(time_of_day)], wind_names[wind_level],
                               headlights_on ? ", lights" : "", acc.samples, kMaxSamples, avg_ms);
             }

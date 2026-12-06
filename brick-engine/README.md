@@ -2,7 +2,7 @@
 
 Un motor voxel scris în C++20, fără motor extern, pentru o fermă la **mărime reală**: o cărămidă are 12,5 cm (8 cărămizi = 1 m), iar lumea are 128 m × 16 m × 128 m. Toate obiectele au proporțiile lor reale: omul din cabină, tractorul, combina, casa și silozurile.
 
-Poți conduce o **combină de porumb**: pornești hederul, culegi porumbul din lan, se umple buncărul, apoi duci combina la siloz și descarci boabele în groapa elevatorului. Poți conduce și un tractor.
+Poți coborî din vehicul și merge **pe jos**, cu un fermier făcut din voxeli de 4 mm. Poți conduce o **combină de porumb**: pornești hederul, culegi porumbul din lan, se umple buncărul, apoi duci combina la siloz și descarci boabele în groapa elevatorului. Poți conduce și un tractor.
 
 - O rază per pixel prin grilă (traversare DDA, Amanatides & Woo), care sare peste blocurile goale de 8×8×8 cărămizi.
 - Iluminare progresivă: umbre moi de la soare, un bounce de lumină indirectă, ceață, tone mapping ACES. Imaginea se curăță în timp cât camera și scena stau pe loc.
@@ -20,6 +20,16 @@ Poți conduce o **combină de porumb**: pornești hederul, culegi porumbul din l
   - buncăr cu extensii rabatate, iar boabele din el urcă pe măsură ce se umple;
   - melcul de descărcare pivotează spre stânga, iar din burlan curge un jet de boabe;
   - motor cu grile, sită rotativă pe stânga, eșapament, tocător de paie și stopuri.
+- **Fermierul** (`src/character.cpp`): un om de 1,80 m, din micro-voxeli de 3,9 mm, cu proporții reale (șoldurile la 0,92 m, genunchii la 0,50 m, umerii la 1,47 m, brațul de 33 cm, antebrațul de 27 cm, palma de 19 cm, talpa de 27 cm):
+  - față cu ochi (albul ochiului, iris albastru, pupilă), pleoape, sprâncene, nas cu nări, buze, urechi, barbă scurtă și mustață, păr scurt sub șapcă;
+  - șapcă din șase clini cu cusături, cozoroc curbat și nasture în vârf;
+  - cămașă de flanel în carouri, cu guler, nasturi, două buzunare cu clapă și mânecile suflecate;
+  - blugi cu țesătură în diagonală, cusături, prohab, nituri, buzunare în față și în spate și tivul strâns pe bocanci;
+  - curea de piele cu cataramă și găici;
+  - mâini cu degete și degetul mare, ceas cu curea de piele pe mâna stângă;
+  - bocanci de lucru cu șireturi, capse, cusătură la vârf, talpă de cauciuc cu profil și toc.
+
+  Corpul are încheieturi (șolduri, genunchi, glezne, umeri, coate). Când merge, picioarele, brațele și șoldurile se mișcă ca la mersul real; când aleargă, se apleacă în față și îndoaie mai mult coatele.
 - **Lanul de porumb** (`src/corn.cpp`): 56 m × 64 m, rânduri la 75 cm, plante de 2,3–2,7 m cu 8–10 frunze, știuleți în pănuși și spic în vârf. Unde trece combina rămân miriștea (cotoare de 20–35 cm) și resturi de plante.
 - **Silozurile** (`src/silo.cpp`): două silozuri de oțel ondulat de 9,1 m diametru (stil fermă americană, aproximativ 640 m³ fiecare), cu inele, acoperiș la 30° cu nervuri, guler și capac de umplere, ventilatoare, rigidizări verticale, scară cu cușcă, trepte pe acoperiș, ușă de inspecție și ventilator de aerare. Între ele stă un elevator cu cupe de 20 m, cu groapă de descărcare (grătar într-o platformă de beton), conducte până în vârful silozurilor și cabluri de ancorare.
 - **Tractorul** (`src/tractor.cpp`): un tractor mare și modern în stilul unui Fendt 700 Vario, verde, cu jante roșii și cabină de sticlă.
@@ -61,18 +71,24 @@ Pornești în combină, pe aleea de pietriș de lângă silozuri, cu fața spre 
 5. Apasă **U**: melcul de descărcare iese spre stânga (în circa 5 s). Mergi încet până când burlanul ajunge deasupra grătarului. Titlul îți arată distanța până la groapă. Boabele încep să curgă și trec în siloz.
 6. Apasă din nou **U** ca să strângi melcul, apoi **E** ca să pornești iar la recoltat.
 
+### Pe jos
+
+Apasă **F** ca să cobori din combină sau din tractor: fermierul apare lângă vehicul, pe partea stângă. **W / S** merg înainte și înapoi, **A / D** îl întorc, iar **Shift** ținut îl face să alerge (1,4 m/s la mers, 3,3 m/s la alergat). **F** lângă combină (la scara ei) sau lângă tractor, la cel mult 5 m, te urcă înapoi.
+
+Fermierul se oprește în pereți, copaci, garduri, silozuri și vehicule și nu intră în iaz. Prin porumb, grâu și iarbă trece.
+
 Roțile din spate virează, ca la o combină reală, așa că spatele mașinii se mișcă în lateral când virezi.
 
 ## Viewer: controale
 
-**Tab** comută între modul Drive și modul Fly. **C** schimbă vehiculul între combină și tractor.
+**Tab** comută între modul Drive și modul Fly. **C** schimbă vehiculul între combină și tractor. **F** coboară din vehicul și urcă înapoi.
 
 | Control | Drive (combină / tractor) | Fly (cameră liberă) |
 |---|---|---|
 | W / S | accelerează / marșarier | înainte / înapoi |
 | A / D | virează stânga / dreapta | stânga / dreapta |
 | Space | frânează | sus |
-| Shift | | jos |
+| Shift | aleargă (pe jos) | jos |
 | Ctrl (ținut) | | mișcare de 3 ori mai rapidă |
 | Mouse | orbitează camera în jurul vehiculului | privește în jur |
 | E | pornește / oprește combina | |
@@ -90,6 +106,7 @@ Al treilea argument este un număr de cadre după care viewer-ul se închide, pe
 - **Descărcarea e de 3 ori mai rapidă:** circa 35 s pentru un buncăr plin, față de aproximativ 105 s la o combină reală.
 - Boabele din buncăr sunt o suprafață plană care urcă (nu un con de boabe), iar jetul care cade din burlan e static.
 - Interiorul combinei (sita, rotorul, curățirea) nu e modelat: se văd doar caroseria și ce e la exterior.
+- Fermierul nu urcă scările și nu intră în casă (casa e marcată ca obstacol). Pe jos, vehiculele sunt ocolite ca niște cercuri, nu după forma lor exactă.
 - Modelele sunt făcute după combine, silozuri și tractoare reale, dar fără logo-uri sau nume de mărci.
 
 ## Structură
@@ -106,6 +123,7 @@ Al treilea argument este un număr de cadre după care viewer-ul se închide, pe
 | `src/object.h` | Un model așezat în lume: poziție, rotație, scară |
 | `src/tile.h` | Plăci repetate de micro-voxeli (pentru lanul de porumb și pajiște) |
 | `src/combine.h/.cpp` | Combina: modelul, fizica, recoltarea, descărcarea, luminile |
+| `src/character.h/.cpp` | Fermierul: corpul, hainele, fața, încheieturile, mersul și coliziunea |
 | `src/corn.h/.cpp` | Lanul de porumb: plantele, miriștea și ce s-a recoltat |
 | `src/silo.h/.cpp` | Silozurile și elevatorul cu groapa de descărcare |
 | `src/tractor.h/.cpp` | Tractorul: caroseria, roțile, fizica, coliziunea, farurile |
@@ -121,6 +139,7 @@ Al treilea argument este un număr de cadre după care viewer-ul se închide, pe
 
 - Planul fermei: comentariul din `src/farm.h` și `make_farm_world()` din `src/farm.cpp`.
 - Combina: forma în `make_body()` (`chassis_and_body`, `grain_tank`, `cab`, `feeder_house`, `header`) din `src/combine.cpp`. Vitezele, recolta (`0.00153f * 6.0f`) și debitul de descărcare (`0.4f`) sunt în `step_combine()`, iar locul de start în `src/viewer.cpp`.
+- Fermierul: `make_torso()`, `make_head()` și celelalte părți din `src/character.cpp`, iar mersul în `CharacterObject::set()` (amplitudinea pașilor, îndoirea genunchilor, balansul brațelor). Carourile cămășii și țesătura blugilor sunt în `albedo_at()` din `src/renderer.cpp`.
 - Porumbul: `src/corn.cpp` (desimea, înălțimea, frunzele, știuleții, miriștea).
 - Silozurile: `make_silo_site()` în `src/silo.cpp`, iar pozițiile lor în `src/silo.h`.
 - Tractorul: `make_body()` și `make_wheel()` din `src/tractor.cpp`, iar viteza în `step_tractor()`.

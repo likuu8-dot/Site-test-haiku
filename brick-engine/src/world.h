@@ -69,6 +69,13 @@ enum : uint8_t {
     Gravel,
     CombineGreen, CombineYellow,
     Skin, Denim, Shirt,
+    // The farmer (character.h).
+    Hair,         // dark brown hair, beard and eyebrows
+    EyeWhite, Iris,
+    Lips,
+    Leather,      // boots, belt, watch strap
+    Stitch,       // tan thread of seams and laces
+    Canvas,       // the cap
     MaterialCount,
 };
 

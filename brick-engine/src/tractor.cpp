@@ -25,7 +25,8 @@ constexpr float kPi = 3.14159265f;
 using namespace shapes;
 
 bool is_solid(uint8_t m) {
-    return m != Empty && m != FlowerPink && m != FlowerYellow && m != FlowerWhite && m != TallGrass;
+    return m != Empty && m != FlowerPink && m != FlowerYellow && m != FlowerWhite && m != TallGrass && m != Corn &&
+           m != Wheat;
 }
 
 struct Frame {

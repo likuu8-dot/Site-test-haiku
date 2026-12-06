@@ -30,6 +30,10 @@ Poți coborî din vehicul și merge **pe jos**, cu un fermier făcut din voxeli 
   - bocanci de lucru cu șireturi, capse, cusătură la vârf, talpă de cauciuc cu profil și toc.
 
   Corpul are încheieturi (șolduri, genunchi, glezne, umeri, coate). Când merge, picioarele, brațele și șoldurile se mișcă ca la mersul real; când aleargă, se apleacă în față și îndoaie mai mult coatele.
+- **Cinci câmpuri de legume și fructe** (`src/crops.cpp`), toate din micro-voxeli de 3,9 mm, la mărime reală:
+  - **2 câmpuri de dovleci** (16,5 m × 18,75 m în nord-est și 17 m × 26 m în nord-vest): dovlecii cresc pe pământ. Fiecare plantă (la 1,8 m una de alta) întinde 2–4 vrejuri de 2–3,5 m, goale și cu muchii, care stau pe sol. Din noduri ies frunze mari, lobate, de 28–34 cm, cu nervuri și pete argintii, pe pețioli de 30–45 cm, cârcei răsuciți și flori galbene în formă de clopot. Dovlecii au 34–48 cm, sunt turtiți, cu coaste adânci, și au codița lemnoasă cu cinci muchii.
+  - **2 câmpuri de căpșuni** (16,5 m × 18,75 m și 16,5 m × 19,25 m): tufe joase de 20–25 cm pe straturi acoperite cu paie, cu rânduri la 1 m și câte o tufă la 30 cm. Fiecare tufă are 11–16 frunze din trei foliole dințate, flori albe cu mijloc galben și căpșuni de 3–4 cm, roșii, cu semințe galbene pe coajă și caliciu verde (unele încă albe-verzi), plus stoloni cu o plantă tânără la capăt.
+  - **1 câmp de castraveți pe spalier** (16,5 m × 19,25 m): stâlpi la 2,5 m, plasă albă până la 1,85 m și o sârmă sus, câte o plantă la 40 cm. Vrejurile urcă pe plasă și se prind cu cârcei. Frunzele au 16–20 cm și lobi ascuțiți, florile sunt mici și galbene, iar castraveții, de 19–25 cm, verzi închis, cu dungi deschise și negi, atârnă printre frunze. Rândurile stau pe folie neagră.
 - **Lanul de porumb** (`src/corn.cpp`): 56 m × 64 m, rânduri la 75 cm, plante de 2,3–2,7 m cu 8–10 frunze, știuleți în pănuși și spic în vârf. Unde trece combina rămân miriștea (cotoare de 20–35 cm) și resturi de plante.
 - **Silozurile** (`src/silo.cpp`): două silozuri de oțel ondulat de 9,1 m diametru (stil fermă americană, aproximativ 640 m³ fiecare), cu inele, acoperiș la 30° cu nervuri, guler și capac de umplere, ventilatoare, rigidizări verticale, scară cu cușcă, trepte pe acoperiș, ușă de inspecție și ventilator de aerare. Între ele stă un elevator cu cupe de 20 m, cu groapă de descărcare (grătar într-o platformă de beton), conducte până în vârful silozurilor și cabluri de ancorare.
 - **Tractorul** (`src/tractor.cpp`): un tractor mare și modern în stilul unui Fendt 700 Vario, verde, cu jante roșii și cabină de sticlă.
@@ -107,6 +111,8 @@ Al treilea argument este un număr de cadre după care viewer-ul se închide, pe
 - Boabele din buncăr sunt o suprafață plană care urcă (nu un con de boabe), iar jetul care cade din burlan e static.
 - Interiorul combinei (sita, rotorul, curățirea) nu e modelat: se văd doar caroseria și ce e la exterior.
 - Fermierul nu urcă scările și nu intră în casă (casa e marcată ca obstacol). Pe jos, vehiculele sunt ocolite ca niște cercuri, nu după forma lor exactă.
+- Legumele și fructele sunt statice: nu cresc, nu se culeg și nu se mișcă în vânt. Vehiculele și fermierul trec prin plante; doar stâlpii spalierului de castraveți sunt obstacole.
+- Frunzele sunt foi subțiri din micro-voxeli, așa că, privite de aproape și din unghi, se văd „trepte” fine pe suprafața lor.
 - Modelele sunt făcute după combine, silozuri și tractoare reale, dar fără logo-uri sau nume de mărci.
 
 ## Structură
@@ -124,6 +130,7 @@ Al treilea argument este un număr de cadre după care viewer-ul se închide, pe
 | `src/tile.h` | Plăci repetate de micro-voxeli (pentru lanul de porumb și pajiște) |
 | `src/combine.h/.cpp` | Combina: modelul, fizica, recoltarea, descărcarea, luminile |
 | `src/character.h/.cpp` | Fermierul: corpul, hainele, fața, încheieturile, mersul și coliziunea |
+| `src/crops.h/.cpp` | Câmpurile de dovleci, căpșuni și castraveți: plantele, fructele, spalierul și solul |
 | `src/corn.h/.cpp` | Lanul de porumb: plantele, miriștea și ce s-a recoltat |
 | `src/silo.h/.cpp` | Silozurile și elevatorul cu groapa de descărcare |
 | `src/tractor.h/.cpp` | Tractorul: caroseria, roțile, fizica, coliziunea, farurile |
@@ -140,6 +147,7 @@ Al treilea argument este un număr de cadre după care viewer-ul se închide, pe
 - Planul fermei: comentariul din `src/farm.h` și `make_farm_world()` din `src/farm.cpp`.
 - Combina: forma în `make_body()` (`chassis_and_body`, `grain_tank`, `cab`, `feeder_house`, `header`) din `src/combine.cpp`. Vitezele, recolta (`0.00153f * 6.0f`) și debitul de descărcare (`0.4f`) sunt în `step_combine()`, iar locul de start în `src/viewer.cpp`.
 - Fermierul: `make_torso()`, `make_head()` și celelalte părți din `src/character.cpp`, iar mersul în `CharacterObject::set()` (amplitudinea pașilor, îndoirea genunchilor, balansul brațelor). Carourile cămășii și țesătura blugilor sunt în `albedo_at()` din `src/renderer.cpp`.
+- Dovlecii, căpșunii și castraveții: pozițiile câmpurilor în `kCropFields` din `src/crops.h`, iar plantele în `make_pumpkin()`, `make_strawberry()` și `make_cucumber()` din `src/crops.cpp`.
 - Porumbul: `src/corn.cpp` (desimea, înălțimea, frunzele, știuleții, miriștea).
 - Silozurile: `make_silo_site()` în `src/silo.cpp`, iar pozițiile lor în `src/silo.h`.
 - Tractorul: `make_body()` și `make_wheel()` din `src/tractor.cpp`, iar viteza în `step_tractor()`.

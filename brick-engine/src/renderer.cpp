@@ -94,6 +94,19 @@ Vec3 albedo_of(uint8_t m) {
         case Leather:      return {0.15f, 0.08f, 0.035f};
         case Stitch:       return {0.60f, 0.45f, 0.24f};
         case Canvas:       return {0.13f, 0.16f, 0.085f};
+        case PlantLeaf:    return {0.09f, 0.20f, 0.05f};
+        case LeafVein:     return {0.38f, 0.45f, 0.30f};
+        case PlantStem:    return {0.17f, 0.34f, 0.08f};
+        case PumpkinRind:  return {0.80f, 0.33f, 0.04f};
+        case PumpkinStem:  return {0.40f, 0.36f, 0.20f};
+        case Strawberry:   return {0.62f, 0.03f, 0.04f};
+        case StrawberryPale: return {0.75f, 0.78f, 0.52f};
+        case Achene:       return {0.80f, 0.62f, 0.18f};
+        case StrawberryLeaf: return {0.06f, 0.17f, 0.045f};
+        case Cucumber:     return {0.10f, 0.25f, 0.08f};
+        case CucumberPale: return {0.42f, 0.52f, 0.24f};
+        case TrellisNet:   return {0.85f, 0.85f, 0.80f};
+        case Straw:        return {0.58f, 0.48f, 0.27f};
         default:          return {1.00f, 0.00f, 1.00f}; // magenta = unknown material
     }
 }
@@ -378,8 +391,15 @@ Vec3 albedo_at(const Hit& h, const RenderSettings& s) {
         }
         case Skin: a = a * (1.0f + r * 0.04f + (hash01(h.x / 6, h.y / 6, h.z / 6) - 0.5f) * 0.03f); break;
         case Hair: a = a * (1.0f + r * 0.5f); break;
+        case PlantLeaf:
+        case StrawberryLeaf:
+            // Leaves differ a little from one another, and are mottled within.
+            a = a * (1.0f + r * 0.12f + (hash01(h.x / 40, h.y / 40, h.z / 40) - 0.5f) * 0.3f);
+            break;
+        case PumpkinRind: a = a * (1.0f + r * 0.06f + (hash01(h.x / 16, h.y / 16, h.z / 16) - 0.5f) * 0.15f); break;
         case Stone: a = a * (1.0f + r * 0.35f); break;
         case Hay:   a = a * (1.0f + r * 0.20f); break;
+        case Straw: a = a * (1.0f + r * 0.3f + r2 * 0.2f); break;
         case Sand:  a = a * (1.0f + r * 0.12f); break;
         default:    a = a * (1.0f + r * 0.06f); break;
     }
@@ -417,6 +437,12 @@ Gloss gloss_of(uint8_t m) {
         case Skin:         return {0.03f, 0.40f, false};
         case Leather:      return {0.04f, 0.30f, false};
         case Lips:         return {0.03f, 0.25f, false};
+        case Strawberry:   return {0.05f, 0.06f, false};
+        case StrawberryPale: return {0.04f, 0.10f, false};
+        case Cucumber:     return {0.04f, 0.18f, false};
+        case PumpkinRind:  return {0.04f, 0.22f, false};
+        case PlantLeaf:    return {0.03f, 0.35f, false};
+        case StrawberryLeaf: return {0.04f, 0.20f, false};
         default:          return {0.00f, 0.00f, false};
     }
 }

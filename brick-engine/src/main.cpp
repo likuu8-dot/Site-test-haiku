@@ -5,6 +5,7 @@
 
 #include "combine.h"
 #include "corn.h"
+#include "crops.h"
 #include "farm.h"
 #include "house.h"
 #include "meadow.h"
@@ -55,7 +56,8 @@ int main(int argc, char** argv) {
     combine.pose = CombinePose{480.0f, 600.0f, 1.5708f};
     CombineObject combine_object(combine_model);
     combine_object.set(combine);
-    scene.objects = {&house_object, &bin_a, &bin_b, &leg, &tractor_object, &combine_object};
+    const CropFields crops;
+    scene.objects = {&house_object, &bin_a, &bin_b, &leg, &tractor_object, &combine_object, &crops};
 
     settings.lamp_emission = 1.0f;
     settings.spot_lights = house_lights(house);

@@ -29,6 +29,7 @@
 #include "character.h"
 #include "combine.h"
 #include "corn.h"
+#include "crops.h"
 #include "farm.h"
 #include "house.h"
 #include "meadow.h"
@@ -210,6 +211,7 @@ int main(int argc, char** argv) {
     const char* foot_message = "";
     CharacterObject person(character_model);
     person.set(walker);
+    const CropFields crops; // pumpkins, strawberries and cucumbers
     WindModel wind = make_wind_model(base);
     int wind_level = 1;
     float wind_time = 0.0f;
@@ -218,7 +220,7 @@ int main(int argc, char** argv) {
     tractor_object.set(tractor);
     World draw = base;
     const auto scene_objects = [&]() -> std::vector<const RayObject*> {
-        return {&house_object, &bin_a, &bin_b, &leg, &tractor_object, &combine_object, &person};
+        return {&house_object, &bin_a, &bin_b, &leg, &tractor_object, &combine_object, &person, &crops};
     };
     draw.objects = scene_objects();
 

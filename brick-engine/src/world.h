@@ -76,6 +76,18 @@ enum : uint8_t {
     Leather,      // boots, belt, watch strap
     Stitch,       // tan thread of seams and laces
     Canvas,       // the cap
+    // Vegetable and fruit fields (crops.h).
+    PlantLeaf,    // pumpkin and cucumber leaves
+    LeafVein,     // their pale veins and the silvery mottling of pumpkin leaves
+    PlantStem,    // green stems, vines, petioles, tendrils
+    PumpkinRind, PumpkinStem,
+    Strawberry,   // ripe berry
+    StrawberryPale, // unripe, whitish green berry
+    Achene,       // the yellow seeds on a strawberry
+    StrawberryLeaf,
+    Cucumber, CucumberPale, // dark green skin; pale stripes and warts
+    TrellisNet,   // white plastic netting of the cucumber trellis
+    Straw,        // straw mulch between the strawberry rows
     MaterialCount,
 };
 

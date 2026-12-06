@@ -1,5 +1,7 @@
 #include "farm.h"
 
+#include "crops.h"
+
 #include "corn.h"
 #include "wheat.h"
 
@@ -128,6 +130,8 @@ const Zone kReserved[] = {
 };
 
 bool reserved(int x, int z, int margin) {
+    for (const CropFieldDef& f : kCropFields)
+        if (x >= f.x0 - margin && x <= f.x1 + margin && z >= f.z0 - margin && z <= f.z1 + margin) return true;
     for (const Zone& r : kReserved)
         if (x >= r.x0 - margin && x <= r.x1 + margin && z >= r.z0 - margin && z <= r.z1 + margin)
             return true;
@@ -146,6 +150,9 @@ World make_farm_world() {
     w.fill_box(410, 0, 420, 535, 0, 640, Gravel);
     w.fill_box(484, 0, 152, 560, 0, 168, Dirt);
     w.fill_box(270, 0, 220, 300, 0, 280, Gravel); // apron in front of the barn door
+
+    // Vegetable and fruit fields (crops.cpp).
+    prepare_crop_ground(w);
 
     // Pond with a sand rim.
     const float pcx = 390.0f, pcz = 780.0f;

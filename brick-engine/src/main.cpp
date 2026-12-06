@@ -3,35 +3,43 @@
 #include <iostream>
 #include <string>
 
+#include "farm.h"
 #include "renderer.h"
+#include "tractor.h"
 #include "world.h"
 
-// Usage: brick_engine [width] [height] [output.ppm]
+// Usage: brick_engine [width] [height] [output.ppm] [samples_per_pixel]
 int main(int argc, char** argv) {
     RenderSettings settings;
-    std::string out_path = "render.ppm";
+    settings.spp = 128;
+    std::string out_path = "farm.ppm";
 
     if (argc > 1) settings.width = std::atoi(argv[1]);
     if (argc > 2) settings.height = std::atoi(argv[2]);
     if (argc > 3) out_path = argv[3];
-    if (settings.width <= 0 || settings.height <= 0) {
-        std::cerr << "Dimensiuni invalide.\n";
+    if (argc > 4) settings.spp = std::atoi(argv[4]);
+    if (settings.width <= 0 || settings.height <= 0 || settings.spp <= 0) {
+        std::cerr << "Dimensiuni sau numar de esantioane invalide.\n";
         return 1;
     }
 
-    const World world = make_demo_world();
+    // Static farm plus the tractor stamped into a copy.
+    World scene = make_farm_world();
+    const VoxelModel tractor_model = make_tractor();
+    stamp_model(scene, tractor_model, Pose{170.0f, 230.0f, 0.0f});
 
     Camera camera;
-    camera.position = {4.0f, 16.0f, -18.0f};
-    camera.target = {24.0f, 3.0f, 24.0f};
+    camera.position = {300.0f, 70.0f, 40.0f};
+    camera.target = {150.0f, 12.0f, 140.0f};
     camera.fov_deg = 45.0f;
 
     const auto t0 = std::chrono::steady_clock::now();
-    const std::vector<uint8_t> rgb = render(world, camera, settings);
+    const std::vector<uint8_t> rgb = render(scene, camera, settings);
     const auto t1 = std::chrono::steady_clock::now();
 
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(t1 - t0).count();
-    std::cout << "Randare " << settings.width << "x" << settings.height << " in " << ms << " ms\n";
+    std::cout << "Randare " << settings.width << "x" << settings.height << ", " << settings.spp
+              << " spp, " << ms << " ms\n";
 
     if (!write_ppm(out_path, settings.width, settings.height, rgb)) {
         std::cerr << "Nu pot scrie " << out_path << "\n";

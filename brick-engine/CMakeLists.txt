@@ -11,20 +11,26 @@ endif()
 
 find_package(Threads REQUIRED)
 
-add_executable(brick_engine
-  src/main.cpp
+# Engine code shared by the PPM renderer and the viewer.
+set(BRICK_CORE
   src/world.cpp
   src/raycast.cpp
   src/renderer.cpp
+  src/farm.cpp
+  src/tractor.cpp
 )
 
-target_link_libraries(brick_engine PRIVATE Threads::Threads)
+function(brick_warnings target)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /W4 /permissive-)
+  else()
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+endfunction()
 
-if(MSVC)
-  target_compile_options(brick_engine PRIVATE /W4 /permissive-)
-else()
-  target_compile_options(brick_engine PRIVATE -Wall -Wextra -Wpedantic)
-endif()
+add_executable(brick_engine src/main.cpp ${BRICK_CORE})
+target_link_libraries(brick_engine PRIVATE Threads::Threads)
+brick_warnings(brick_engine)
 
 # Interactive viewer (needs SDL2). Built only if SDL2 is found.
 find_package(SDL2 CONFIG QUIET)
@@ -33,21 +39,12 @@ if(NOT TARGET SDL2::SDL2)
 endif()
 
 if(TARGET SDL2::SDL2)
-  add_executable(brick_viewer
-    src/viewer.cpp
-    src/world.cpp
-    src/raycast.cpp
-    src/renderer.cpp
-  )
+  add_executable(brick_viewer src/viewer.cpp ${BRICK_CORE})
   target_link_libraries(brick_viewer PRIVATE SDL2::SDL2 Threads::Threads)
   if(TARGET SDL2::SDL2main)
     target_link_libraries(brick_viewer PRIVATE SDL2::SDL2main)
   endif()
-  if(MSVC)
-    target_compile_options(brick_viewer PRIVATE /W4 /permissive-)
-  else()
-    target_compile_options(brick_viewer PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
+  brick_warnings(brick_viewer)
 else()
   message(STATUS "SDL2 not found: brick_viewer will not be built")
 endif()

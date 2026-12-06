@@ -16,13 +16,40 @@ struct Camera {
 struct RenderSettings {
     int width = 800;
     int height = 600;
-    int ao_samples = 12;     // hemisphere rays per shaded pixel (0 disables AO)
-    float ao_radius = 2.0f;  // in bricks: occluders further away are ignored
-    float ao_strength = 0.8f;
-    int threads = 0;         // 0 = hardware concurrency
+    int spp = 64;             // samples per pixel used by render()
+    int threads = 0;          // 0 = hardware concurrency
+    float fog_density = 0.002f; // per brick, higher = thicker haze
+    float exposure = 1.0f;
 };
 
-// Renders one primary ray per pixel. Returns packed RGB, 3 bytes per pixel, top row first.
+// Running sum of samples, so a still image can keep refining over several frames.
+struct Accumulator {
+    int width = 0;
+    int height = 0;
+    int samples = 0;          // samples per pixel accumulated so far
+    std::vector<float> sum;   // linear RGB, 3 floats per pixel
+
+    void reset(int w, int h) {
+        width = w;
+        height = h;
+        samples = 0;
+        sum.assign(size_t(w) * size_t(h) * 3, 0.0f);
+    }
+    void clear() {
+        samples = 0;
+        sum.assign(sum.size(), 0.0f);
+    }
+};
+
+// Adds spp samples per pixel to the accumulator. Each sample uses one primary ray,
+// soft sun shadows, and one diffuse bounce (sky or nearby surfaces).
+void accumulate(const World& world, const Camera& camera, const RenderSettings& settings,
+                Accumulator& acc, int spp);
+
+// Converts the accumulated average to packed 8-bit RGB (top row first), with tone mapping.
+void resolve(const Accumulator& acc, const RenderSettings& settings, std::vector<uint8_t>& rgb);
+
+// Convenience: render settings.spp samples per pixel into a fresh image.
 std::vector<uint8_t> render(const World& world, const Camera& camera, const RenderSettings& settings);
 
 // Writes a binary PPM (P6) file. No external dependencies.

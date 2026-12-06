@@ -10,10 +10,28 @@ inline constexpr float kBrickCm = 2.5f;
 enum : uint8_t {
     Empty = 0,
     Grass,
-    Brick,
-    Stone,
-    Wood,
+    Dirt,
     Sand,
+    Stone,
+    Water,
+    Wood,
+    Leaves,
+    BarnRed,
+    Roof,
+    Plank,       // white painted wood
+    Glass,
+    Metal,
+    Hay,
+    Wheat,
+    FlowerPink,
+    FlowerYellow,
+    FlowerWhite,
+    TractorRed,
+    Tire,
+    Rim,         // yellow wheel rims
+    Headlight,
+    Brick,
+    MaterialCount,
 };
 
 // Dense 3D grid of bricks. Each cell stores a material id (0 = empty).
@@ -35,6 +53,3 @@ private:
     int nx_, ny_, nz_;
     std::vector<uint8_t> cells_;
 };
-
-// A small test scene: floor, pillars, a wall, a pyramid and a few loose bricks.
-World make_demo_world();

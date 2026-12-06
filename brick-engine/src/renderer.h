@@ -44,6 +44,8 @@ struct RenderSettings {
     Lighting lighting = lighting_for(TimeOfDay::Day);
     float headlight_emission = 0.0f; // glow of the Headlight voxels, 0 = off
     std::vector<SpotLight> spot_lights;
+    float wind_time = 0.0f;      // seconds, drives the gusts that brighten the grass
+    float wind_strength = 0.0f;  // 0 = calm
 };
 
 // Running sum of samples, so a still image can keep refining over several frames.
@@ -62,6 +64,14 @@ struct Accumulator {
     void clear() {
         samples = 0;
         sum.assign(sum.size(), 0.0f);
+    }
+    // Keeps the weight of at most n samples, so older frames fade out (a moving average).
+    // Used while the scene moves a little, such as foliage in the wind.
+    void limit(int n) {
+        if (samples <= n) return;
+        const float k = float(n) / float(samples);
+        for (float& v : sum) v *= k;
+        samples = n;
     }
 };
 

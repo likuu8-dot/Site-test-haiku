@@ -5,9 +5,10 @@
 //                    mouse orbits the camera around the tractor.
 //   Fly              W/A/S/D move relative to the view, Space/Shift up and down,
 //                    mouse looks around.
-// Both modes:  L = headlights, N = day / golden hour / dusk, Ctrl = faster in fly mode,
-//              N = day / golden hour / dusk, Esc = release/capture mouse, Q = quit.
-// The image refines while the camera and the scene stay still.
+// Both modes:  L = headlights, N = day / golden hour / dusk, V = calm / breeze / strong wind,
+//              Ctrl = faster in fly mode, Esc = release/capture mouse, Q = quit.
+// The image refines while the camera and the scene stay still. In the wind it keeps
+// a moving average of the last frames instead, so the swaying foliage stays smooth.
 
 #include <SDL.h>
 
@@ -22,6 +23,7 @@
 #include "raycast.h"
 #include "renderer.h"
 #include "tractor.h"
+#include "wind.h"
 #include "world.h"
 
 namespace {
@@ -32,6 +34,9 @@ constexpr float kMouseSensitivity = 0.0025f;  // radians per pixel
 constexpr float kMaxPitch = 1.5f;
 constexpr int kMaxSamples = 256;              // progressive refinement limit
 constexpr const char* time_names[] = {"day", "golden hour", "dusk"};
+constexpr const char* wind_names[] = {"calm", "breeze", "strong wind"};
+constexpr float wind_strengths[] = {0.0f, 1.0f, 1.8f};
+constexpr int kWindHistory = 8;               // frames averaged while the foliage moves
 
 // Free camera. Yaw turns around the Y axis, pitch looks up or down.
 // right() matches the renderer convention: right = cross(forward, up).
@@ -140,6 +145,9 @@ int main(int argc, char** argv) {
     const TractorModel tractor_model = make_tractor_model();
     Tractor tractor;
     tractor.pose = Pose{170.0f, 230.0f, 0.0f};
+    const WindModel wind = make_wind_model(base);
+    int wind_level = 1;
+    float wind_time = 0.0f;
     World draw = base;
     stamp_tractor(draw, tractor_model, tractor);
 
@@ -206,6 +214,10 @@ int main(int argc, char** argv) {
                                 time_of_day = TimeOfDay((int(time_of_day) + 1) % 3);
                                 lighting_changed = true;
                                 break;
+                            case SDLK_v:
+                                wind_level = (wind_level + 1) % 3;
+                                lighting_changed = true;
+                                break;
                             default:
                                 break;
                         }
@@ -239,6 +251,7 @@ int main(int argc, char** argv) {
 
         const Uint8* keys = SDL_GetKeyboardState(nullptr);
         bool world_changed = lighting_changed;
+        bool tractor_moved = false;
         lighting_changed = false;
         Camera cam;
 
@@ -248,11 +261,7 @@ int main(int argc, char** argv) {
             controls.steer = (keys[SDL_SCANCODE_D] ? 1.0f : 0.0f) - (keys[SDL_SCANCODE_A] ? 1.0f : 0.0f);
             controls.brake = keys[SDL_SCANCODE_SPACE] != 0;
 
-            if (step_tractor(tractor, base, tractor_model, controls, dt)) {
-                draw = base;
-                stamp_tractor(draw, tractor_model, tractor);
-                world_changed = true;
-            }
+            tractor_moved = step_tractor(tractor, base, tractor_model, controls, dt);
             cam = follow_camera(base, tractor, orbit);
         } else {
             const Vec3 fwd = fly.flat_forward();
@@ -272,6 +281,20 @@ int main(int argc, char** argv) {
             cam = fly.to_camera(kFovDeg);
         }
 
+        // Scene for this frame: foliage blown by the wind, then the tractor on top.
+        const float wind_strength = wind_strengths[wind_level];
+        if (wind_strength > 0.0f) {
+            wind_time += dt;
+            apply_wind(draw, wind, wind_time, wind_strength);
+            stamp_tractor(draw, tractor_model, tractor);
+        } else if (tractor_moved || world_changed) {
+            draw = base;
+            stamp_tractor(draw, tractor_model, tractor);
+        }
+        world_changed = world_changed || tractor_moved;
+        settings.wind_time = wind_time;
+        settings.wind_strength = wind_strength;
+
         // Lights and time of day. Headlights follow the tractor, so they are set every frame.
         settings.lighting = lighting_for(time_of_day);
         settings.headlight_emission = headlights_on ? 6.0f : 0.0f;
@@ -283,6 +306,8 @@ int main(int argc, char** argv) {
             acc.clear();
             last_cam = cam;
             have_last = true;
+        } else if (wind_strength > 0.0f) {
+            acc.limit(kWindHistory - 1); // this frame's sample makes kWindHistory
         }
 
         if (acc.samples < kMaxSamples) {
@@ -305,10 +330,10 @@ int main(int argc, char** argv) {
         title_timer += dt;
         if (title_timer >= 0.5) {
             const double avg_ms = samples_since_title > 0 ? sample_ms_acc / samples_since_title : 0.0;
-            char title[220];
+            char title[260];
             std::snprintf(title, sizeof(title),
-                          "Brick Farm [%s, %s%s] sample %d/%d, %.0f ms | Tab mode, L lights, N time, WASD, Esc, Q",
-                          mode == Mode::Drive ? "drive" : "fly", time_names[int(time_of_day)],
+                          "Brick Farm [%s, %s, %s%s] sample %d/%d, %.0f ms | Tab mode, L lights, N time, V wind, WASD, Esc, Q",
+                          mode == Mode::Drive ? "drive" : "fly", time_names[int(time_of_day)], wind_names[wind_level],
                           headlights_on ? ", lights" : "", acc.samples, kMaxSamples, avg_ms);
             SDL_SetWindowTitle(window, title);
             title_timer = 0.0;

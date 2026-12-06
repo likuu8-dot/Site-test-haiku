@@ -18,6 +18,7 @@ set(BRICK_CORE
   src/renderer.cpp
   src/farm.cpp
   src/tractor.cpp
+  src/wind.cpp
 )
 
 function(brick_warnings target)

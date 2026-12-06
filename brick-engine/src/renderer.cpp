@@ -8,6 +8,7 @@
 #include <thread>
 
 #include "raycast.h"
+#include "wind.h"
 
 namespace {
 
@@ -172,7 +173,7 @@ float smoothstep(float a, float b, float x) {
 // Colour of the brick that was hit, with variation so surfaces do not look flat:
 // large patches (dry and lush grass, darker soil), a tint per tree, one shade per
 // barn board or roof row, and a small random jitter per voxel.
-Vec3 albedo_at(const Hit& h) {
+Vec3 albedo_at(const Hit& h, const RenderSettings& s) {
     Vec3 a = albedo_of(h.material);
     const float r = hash01(h.x, h.y, h.z) - 0.5f;                 // per-voxel jitter, -0.5 .. 0.5
     const float r2 = hash01(h.x + 911, h.y - 37, h.z + 101) - 0.5f;
@@ -185,6 +186,12 @@ Vec3 albedo_at(const Hit& h) {
             a = a * (1.0f - dry) + Vec3{0.40f, 0.40f, 0.14f} * dry;
             a = a * (1.0f - lush);
             if (h.material == TallGrass && h.y >= 2) a = a * 1.15f; // lighter tips
+            // A gust flattens the grass and shows the lighter side of the blades: waves of
+            // lighter colour travel across the meadow.
+            if (s.wind_strength > 0.0f) {
+                const float g = wind_gust(float(h.x), float(h.z), s.wind_time) * std::min(1.0f, s.wind_strength);
+                a = a * (1.0f + 0.25f * g) + Vec3{0.04f, 0.03f, 0.0f} * g;
+            }
             a = Vec3{a.x * (1.0f + r * 0.30f), a.y * (1.0f + r * 0.25f + r2 * 0.10f), a.z * (1.0f + r * 0.30f)};
             break;
         }
@@ -325,7 +332,7 @@ Vec3 reflected_radiance(const World& w, Vec3 p, Vec3 dir, const RenderSettings& 
     if (length(h.normal) == 0.0f) return {};
     if (h.material == Headlight && s.headlight_emission > 0.0f) return kHeadlightColor * s.headlight_emission;
     const Vec3 p2 = p + dir * h.t + h.normal * kSelfOffset;
-    return mul(albedo_at(h), sun_term(w, p2, h.normal, rng, s) + s.lighting.sky_average * 0.5f);
+    return mul(albedo_at(h, s), sun_term(w, p2, h.normal, rng, s) + s.lighting.sky_average * 0.5f);
 }
 
 // One light path: camera ray, direct light (sun and headlights) and one diffuse bounce.
@@ -344,7 +351,7 @@ Vec3 trace_path(const World& w, const Ray& ray, const RenderSettings& s, Rng& rn
 
     const Vec3 n = hit.normal;
     const Vec3 p = ray.origin + ray.dir * hit.t + n * kSelfOffset;
-    const Vec3 albedo = albedo_at(hit);
+    const Vec3 albedo = albedo_at(hit, s);
 
     Vec3 direct = sun_term(w, p, n, rng, s);
     for (const SpotLight& light : s.spot_lights) direct = direct + spot_term(w, p, n, light);
@@ -357,7 +364,7 @@ Vec3 trace_path(const World& w, const Ray& ray, const RenderSettings& s, Rng& rn
     } else if (length(bounce.normal) > 0.0f) {
         const Vec3 n2 = bounce.normal;
         const Vec3 p2 = p + d * bounce.t + n2 * kSelfOffset;
-        incoming = mul(albedo_at(bounce), sun_term(w, p2, n2, rng, s) + s.lighting.sky_average * 0.5f);
+        incoming = mul(albedo_at(bounce, s), sun_term(w, p2, n2, rng, s) + s.lighting.sky_average * 0.5f);
     }
 
     Vec3 color = mul(albedo, direct + incoming);

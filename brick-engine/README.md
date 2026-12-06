@@ -10,6 +10,7 @@ Un motor voxel scris în C++20, fără motor extern, pentru o fermă cozy făcut
 - Orizont: relief îndepărtat, cu dealuri și ceață, dincolo de fermă.
 - Vegetație: copaci de foioase, pini și mesteacăni, arbuști, iarbă înaltă, stuf, pietre.
 - Tractor: roțile se rotesc în funcție de distanța parcursă, iar farurile se aprind cu L.
+- Vânt: coroanele copacilor, tufișurile, iarba înaltă și stuful se apleacă și se leagănă, iar rafalele trec ca niște valuri peste fermă (iarba se luminează când trece rafala).
 - Realism: fiecare cărămidă are o nuanță ușor diferită (pete de iarbă uscată și verde, frunze diferite de la un copac la altul, scânduri la hambar, spice aurii la grâu), nori procedurali, reflexii (apa are valuri mici, metalul, geamurile și vopseaua tractorului lucesc mai tare la unghiuri mici), dealuri cu pădure și pajiști.
 
 Singura dependență opțională este SDL2, pentru viewer.
@@ -24,6 +25,7 @@ Singura dependență opțională este SDL2, pentru viewer.
 | `src/renderer.h/.cpp` | Cameră, lumină progresivă, umbre, bounce indirect, ceață, threads, PPM |
 | `src/farm.h/.cpp` | Scena fermei: casă, hambar, siloz, pomi, câmp, iaz, gard, flori |
 | `src/tractor.h/.cpp` | Tractorul: corp și roți ca piese separate, fizica, coliziunea, faruri |
+| `src/wind.h/.cpp` | Vântul: rafale, frunzișul și iarba care se mișcă |
 | `src/main.cpp` | Randare într-un fișier PPM |
 | `src/viewer.cpp` | Viewer interactiv SDL2 |
 
@@ -62,7 +64,9 @@ Modul implicit este **Drive**. Tab comută între Drive și Fly.
 | Ctrl (ținut) | | mișcare de 3 ori mai rapidă |
 | Mouse | orbitează camera în jurul tractorului | privește în jur |
 
-Global: **L** aprinde / stinge farurile, **N** trece între lumina de zi, apusul de soare (golden hour) și amurg, **Esc** eliberează / recaptează mouse-ul, **Q** iese.
+Global: **L** aprinde / stinge farurile, **N** trece între lumina de zi, apusul de soare (golden hour) și amurg, **V** trece între calm, briză (implicit) și vânt puternic, **Esc** eliberează / recaptează mouse-ul, **Q** iese.
+
+Când bate vântul, imaginea nu mai ajunge la 256 de eșantioane: viewer-ul face media ultimelor 8 cadre, ca mișcarea frunzelor să rămână lină. Pe calm (V) imaginea se curăță complet, ca înainte.
 
 Tractorul se oprește la garduri și la alte obiecte solide. Florile sunt călcate, nu opresc tractorul.
 
@@ -78,4 +82,5 @@ Al treilea argument este un număr de cadre după care se închide, pentru teste
 - Ceață: `fog_density` în `RenderSettings`.
 - Culori: `albedo_of()` (culoarea de bază) și `albedo_at()` (variațiile per cărămidă) în `src/renderer.cpp`.
 - Luciu și reflexii: `gloss_of()`. Valurile apei: `water_normal()`. Norii: `sky()`.
+- Vântul: direcția (`kWindDirX/Z`) și rafalele (`wind_gust()`) în `src/wind.h/.cpp`, cât de mult se apleacă frunzele și iarba în `make_wind_model()`, iar intensitățile tastei V în `wind_strengths` din `src/viewer.cpp`.
 - Viteza tractorului: `step_tractor()` în `src/tractor.cpp`.

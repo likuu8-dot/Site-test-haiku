@@ -25,3 +25,29 @@ if(MSVC)
 else()
   target_compile_options(brick_engine PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+# Interactive viewer (needs SDL2). Built only if SDL2 is found.
+find_package(SDL2 CONFIG QUIET)
+if(NOT TARGET SDL2::SDL2)
+  find_package(SDL2 QUIET)
+endif()
+
+if(TARGET SDL2::SDL2)
+  add_executable(brick_viewer
+    src/viewer.cpp
+    src/world.cpp
+    src/raycast.cpp
+    src/renderer.cpp
+  )
+  target_link_libraries(brick_viewer PRIVATE SDL2::SDL2 Threads::Threads)
+  if(TARGET SDL2::SDL2main)
+    target_link_libraries(brick_viewer PRIVATE SDL2::SDL2main)
+  endif()
+  if(MSVC)
+    target_compile_options(brick_viewer PRIVATE /W4 /permissive-)
+  else()
+    target_compile_options(brick_viewer PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+else()
+  message(STATUS "SDL2 not found: brick_viewer will not be built")
+endif()

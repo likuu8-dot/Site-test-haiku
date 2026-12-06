@@ -88,6 +88,13 @@ enum : uint8_t {
     Cucumber, CucumberPale, // dark green skin; pale stripes and warts
     TrellisNet,   // white plastic netting of the cucumber trellis
     Straw,        // straw mulch between the strawberry rows
+    // The scythe (scythe.h) and what it leaves behind.
+    ScytheSteel,  // the blade: dark, blued steel
+    ScytheEdge,   // the honed edge, bright bare steel
+    AshWood,      // the snath and its grips (ash)
+    Stubble,      // mown grass: short stubble (micro-voxels, see meadow.h)
+    Swath,        // cut grass lying in a row (micro-voxels)
+    CutGrass,     // blades of fresh cut grass in a swath
     MaterialCount,
 };
 

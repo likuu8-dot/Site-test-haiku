@@ -295,6 +295,25 @@ World make_farm_world() {
         w.set(x, 1, z, colours[i % 3]);
     }
 
+    // A hay meadow by the yard, west of the house: thick grass 25-50 cm high with some
+    // wildflowers, left long for mowing with the scythe.
+    for (int z = kHayZ0; z < kHayZ1; ++z)
+        for (int x = kHayX0; x < kHayX1; ++x) {
+            if (w.get(x, 0, z) != Grass) continue;
+            const uint8_t a = w.get(x, 1, z);
+            if (a != Empty && a != TallGrass && a != FlowerPink && a != FlowerYellow && a != FlowerWhite) continue;
+            if (w.get(x, 2, z) != Empty && w.get(x, 2, z) != TallGrass) continue;
+            const uint32_t r = uint32_t(rnd(1000));
+            if (r < 40) {
+                const uint8_t colours[3] = {FlowerPink, FlowerYellow, FlowerWhite};
+                w.set(x, 1, z, colours[r % 3]);
+                continue;
+            }
+            w.set(x, 1, z, TallGrass);
+            if (r < 800) w.set(x, 2, z, TallGrass);
+            if (r < 300 && w.get(x, 3, z) == Empty) w.set(x, 3, z, TallGrass);
+        }
+
     // The volumes of the two fields: wheat (with room to bend in the wind) and corn.
     mark_wheat_volume(w);
     w.fill_box(kCornX0, 0, kCornZ0, kCornX1 - 1, 0, kCornZ1 - 1, Dirt);

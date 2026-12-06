@@ -172,7 +172,7 @@ Hit cast_grid(const World& world, const Ray& ray, float max_t) {
                     return hit;
                 }
             }
-        } else if (world.meadow && (m == TallGrass || m == FlowerPink || m == FlowerYellow || m == FlowerWhite)) {
+        } else if (world.meadow && (m == TallGrass || m == FlowerPink || m == FlowerYellow || m == FlowerWhite || m == Stubble || m == Swath)) {
             // Grass blades and flowers.
             if (const DetailBlock* b = world.meadow->block(m, cell[0], cell[1], cell[2])) {
                 const float t_out = std::min({t_next[0], t_next[1], t_next[2], t1});

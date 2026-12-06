@@ -8,7 +8,8 @@
 
 // Blades of grass and wildflowers in micro-voxels (1.6 cm), for the TallGrass and Flower bricks:
 // each such brick shows its part of a repeated block of grass blades, or one small flower
-// (a stem, petals and a centre) among a few blades. The bricks themselves still move in the wind.
+// (a stem, petals and a centre) among a few blades. Mown grass leaves Stubble bricks (short
+// stubble) and Swath bricks (cut blades lying in a row, as a scythe leaves them). The bricks themselves still move in the wind.
 class Meadow {
 public:
     Meadow();
@@ -21,5 +22,7 @@ public:
 
 private:
     MicroTile grass_;
+    MicroTile stubble_;   // mown grass: stubble 3-6 cm high
+    MicroTile swath_;     // cut grass lying in a row, up to about 10 cm deep
     MicroTile flowers_[4];
 };

@@ -19,6 +19,7 @@
 
 struct Walker {
     float x = 0.0f, z = 0.0f; // world position, between the feet
+    float y = 1.0f;           // height of the soles (1 = on the ground)
     float yaw = 0.0f;         // forward = (sin yaw, 0, cos yaw)
     float speed = 0.0f;       // bricks per second along forward (8 = 1 m/s)
     float phase = 0.0f;       // walk cycle, radians

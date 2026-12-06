@@ -429,7 +429,7 @@ std::vector<Part> parts(const CombineModel& cm, const Combine& c) {
 }
 
 bool is_solid(uint8_t m) {
-    return m != Empty && m != FlowerPink && m != FlowerYellow && m != FlowerWhite && m != TallGrass && m != Corn &&
+    return m != Empty && m != FlowerPink && m != FlowerYellow && m != FlowerWhite && m != TallGrass && m != Stubble && m != Swath && m != Corn &&
            m != Wheat;
 }
 

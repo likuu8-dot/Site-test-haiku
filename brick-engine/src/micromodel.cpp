@@ -222,3 +222,14 @@ std::vector<Vec3> MicroModel::occupied_brick_centres() const {
                     out.push_back(lo_ + Vec3{float(x) + 0.5f, float(y) + 0.5f, float(z) + 0.5f});
     return out;
 }
+
+uint8_t MicroModel::material_at(Vec3 p) const {
+    const Vec3 o = p - lo_;
+    const int mx = int(std::floor(o.x * float(kRes))), my = int(std::floor(o.y * float(kRes))),
+              mz = int(std::floor(o.z * float(kRes)));
+    if (mx < 0 || my < 0 || mz < 0 || mx >= nx_ * kRes || my >= ny_ * kRes || mz >= nz_ * kRes || index_.empty())
+        return 0;
+    const int bi = index_[size_t(brick_index(mx / kRes, my / kRes, mz / kRes))];
+    if (bi < 0) return 0;
+    return blocks_[size_t(bi)][size_t(((my % kRes) * kRes + (mz % kRes)) * kRes + (mx % kRes))];
+}

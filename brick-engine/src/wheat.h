@@ -21,3 +21,8 @@ void mark_wheat_volume(World& world);
 // Fills grid with the plants, bent by the wind at the given time (strength 0 = still air).
 // Sets up the grid on first use. threads = 0 uses every core.
 void build_wheat(DetailGrid& grid, float time, float strength, int threads = 0);
+
+// Mows the wheat of a brick column with the scythe: the plants there become stubble 5-8 cm
+// high at the next build_wheat. Returns true if the column had standing wheat.
+bool cut_wheat(int x, int z);
+bool wheat_is_cut(int x, int z);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <unordered_map>
 #include <vector>
 
 #include "world.h"
@@ -38,6 +39,8 @@ struct WindModel {
         int16_t x, y, z;
     };
     std::vector<Cell> written;
+    // Grass voxels of each column (key x << 16 | z), so mowing can find them.
+    std::unordered_map<uint32_t, std::vector<uint32_t>> columns;
 };
 
 // Splits the world into static parts and moving foliage. Run once at start-up.
@@ -48,6 +51,10 @@ WindModel make_wind_model(const World& world);
 // so the rest of the world is not copied every frame.
 // strength 0 puts every voxel back where it was, 1 is a fresh breeze.
 void apply_wind(World& out, WindModel& model, float time, float strength);
+
+// Removes the moving foliage in a column (x, z) from y0 up, in the model and in out (grass mown
+// with the scythe). Returns how many voxels went.
+int remove_wind_column(WindModel& model, World& out, int x, int z, int y0);
 
 // Call after out was set again to a fresh copy of the world the model was made from.
 void reset_wind(WindModel& model);

@@ -41,6 +41,13 @@ Poți coborî din vehicul și merge **pe jos**, cu un fermier făcut din voxeli 
 - Lanul de grâu, din micro-voxeli, cu plante mișcate de vânt.
 - Pajiște cu iarbă înaltă și flori, copaci de foioase, pini, mesteceni, iaz, hambar, pășune cu gard, baloți de fân, drumuri de pietriș.
 - Vânt: coroanele, iarba și grâul se leagănă, iar rafalele trec ca niște valuri.
+- **Fânețe deasă** (7,5 m × 9 m) la vest de curte, cu iarbă de 25–60 cm, bună de cosit.
+- **Coasa** (`src/scythe.cpp`), din micro-voxeli de 3,9 mm, făcută după o coasă austriacă reală:
+  - coada (cosor) din lemn de frasin, de 1,50 m, ușor curbată, cu două mânere strunjite de 12 cm prinse cu cleme de oțel și șuruburi;
+  - lama de 70 cm, curbată (rază de circa 1,6 m), lată de 6 cm la călcâi și ascuțită spre vârf, din oțel albăstrit, cu nervura pe spate și tăișul lustruit pe interior;
+  - inelul de prindere cu două șuruburi pe capătul cozii.
+
+  Dimensiunile sunt luate după coase reale: [DICTUM Schröckenfux](https://www.dictum.com/en/schroeckenfux-pinzgauer-scythe/714127), [coada DICTUM](https://www.dictum.com/en/schroeckenfux-wooden-scythe-snath-size-1-2-small/705609), [Lee Valley](https://www.leevalley.com/en-us/shop/garden/lawn-care/scythes/10198-traditional-austrian-scythe-set) și [Wikipedia: Scythe](https://en.wikipedia.org/wiki/Scythe).
 
 Singura dependență opțională este SDL2, pentru viewer.
 
@@ -66,7 +73,43 @@ cmake --build build --config Release
 
 ## Cum se joacă
 
-Pornești în combină, pe aleea de pietriș de lângă silozuri, cu fața spre lanul de porumb.
+Jocul pornește **la persoana întâi**, pe jos, în fața ușii casei, la ora 16:00, în ziua 1. Ai coasa în mâini.
+
+### Pe jos (persoana întâi)
+
+| Tastă | Ce face |
+|---|---|
+| Mouse | privești în jur |
+| W A S D | mergi înainte, înapoi, lateral (1,4 m/s) |
+| Shift (ținut) | alergi (3,3 m/s) |
+| Space | sari |
+| Click stânga (sau ținut) | o lovitură de coasă |
+| G | pui deoparte / iei coasa |
+| E | deschizi / închizi ușa casei; lângă pat, seara: dormi |
+| F | urci în combină sau în tractor (la cel mult 5 m) |
+| N | dai ceasul înainte cu o oră |
+| H | aprinzi / stingi lămpile din casă (altfel se aprind singure seara) |
+| Tab | camera liberă (Fly), în care te vezi întreg |
+| Esc / Q | eliberezi mouse-ul / ieși |
+
+**Casa.** Ușa de la intrare se deschide cu **E** (se rotește în balamale; dacă stai în calea ei, nu se închide). Prin casă mergi oriunde: hol, bucătărie, sufragerie, baie, apoi pe scară la etaj, la dormitoare. Treptele le urci normal, mergând pe ele. Pereții, mobila și balustrada de sticlă te opresc.
+
+**Ziua și noaptea.** Ceasul merge cu un minut de joc pe secundă, deci o zi durează 24 de minute. Soarele răsare la 5:30 și apune la 20:30; noaptea e lună, iar lămpile din casă se aprind singure după 19:36. Ora și ziua apar sus, în stânga.
+
+**Somnul.** Lângă un pat (oricare dintre cele trei), după ora 20:00 (sau înainte de 5:00), apasă **E**. Imaginea se întunecă, somnul durează circa 4,6 secunde, apoi te trezești la 7:00, în ziua următoare, cu mesajul „BUNA DIMINEATA!”. Dacă apeși ziua, jocul îți spune că încă nu e seară.
+
+**Cositul.** Ține click stânga: fermierul ia avânt spre dreapta, apoi trage lama de la dreapta la stânga, la 1–1,5 m în fața lui. Tot ce e în arcul lamei se taie:
+- iarba înaltă și florile rămân ca miriște de 3–6 cm, iar iarba tăiată cade în stânga, într-o brazdă (polog) verde;
+- grâul rămâne cu paie de 5–8 cm;
+- porumbul se taie la bază.
+
+Câți metri pătrați ai cosit apare sus, sub ceas. Cea mai bună iarbă e în fânețea de la vest de curte.
+
+**Efectele („shader”-ul).** Lama e oțel metalic cu reflexii, iar tăișul e lustruit și strălucește în soare. În timpul loviturii, lama lasă în aer o dâră de lumină, mai strălucitoare spre vârf, iar firele tăiate zboară și cad. Cât se mișcă lama, imaginea folosește un motion blur scurt.
+
+### Combina
+
+Cu **F** lângă combină, urci în ea. Pornești pe aleea de pietriș de lângă silozuri, cu fața spre lanul de porumb.
 
 1. Apasă **E** ca să pornești combina (hederul și treieratul). Melcul hederului începe să se rotească.
 2. Condu cu **W A S D** prin lan. Tot porumbul din fața hederului e cules, iar în urmă rămâne miriștea. Cu combina pornită, viteza maximă e de 8 km/h, ca la recoltat. Cu ea oprită, pe drum, merge până la 25 km/h.
@@ -75,11 +118,11 @@ Pornești în combină, pe aleea de pietriș de lângă silozuri, cu fața spre 
 5. Apasă **U**: melcul de descărcare iese spre stânga (în circa 5 s). Mergi încet până când burlanul ajunge deasupra grătarului. Titlul îți arată distanța până la groapă. Boabele încep să curgă și trec în siloz.
 6. Apasă din nou **U** ca să strângi melcul, apoi **E** ca să pornești iar la recoltat.
 
-### Pe jos
+### Coborârea din vehicul
 
-Apasă **F** ca să cobori din combină sau din tractor: fermierul apare lângă vehicul, pe partea stângă. **W / S** merg înainte și înapoi, **A / D** îl întorc, iar **Shift** ținut îl face să alerge (1,4 m/s la mers, 3,3 m/s la alergat). **F** lângă combină (la scara ei) sau lângă tractor, la cel mult 5 m, te urcă înapoi.
+Apasă **F** ca să cobori din combină sau din tractor: apari lângă vehicul, pe partea stângă, la persoana întâi. Vehiculele se conduc tot din spate (camera orbitează în jurul lor).
 
-Fermierul se oprește în pereți, copaci, garduri, silozuri și vehicule și nu intră în iaz. Prin porumb, grâu și iarbă trece.
+Pe jos, te oprești în pereți, copaci, garduri, silozuri și vehicule și nu intră în iaz. Prin porumb, grâu și iarbă trece.
 
 Roțile din spate virează, ca la o combină reală, așa că spatele mașinii se mișcă în lateral când virezi.
 
@@ -92,13 +135,13 @@ Roțile din spate virează, ca la o combină reală, așa că spatele mașinii s
 | W / S | accelerează / marșarier | înainte / înapoi |
 | A / D | virează stânga / dreapta | stânga / dreapta |
 | Space | frânează | sus |
-| Shift | aleargă (pe jos) | jos |
+| Shift | | jos |
 | Ctrl (ținut) | | mișcare de 3 ori mai rapidă |
 | Mouse | orbitează camera în jurul vehiculului | privește în jur |
 | E | pornește / oprește combina | |
 | U | scoate / strânge melcul de descărcare | |
 
-Global: **L** aprinde / stinge farurile tractorului și luminile de lucru ale combinei, **H** aprinde / stinge lămpile din casă, **N** trece între zi, apus (golden hour) și amurg, **V** trece între calm, briză și vânt puternic, **Esc** eliberează / recaptează mouse-ul, **Q** iese.
+Global: **L** aprinde / stinge farurile tractorului și luminile de lucru ale combinei, **H** aprinde / stinge lămpile din casă, **N** dă ceasul înainte cu o oră, **V** trece între calm, briză și vânt puternic, **Esc** eliberează / recaptează mouse-ul, **Q** iese.
 
 Vehiculele se opresc în copaci, garduri, clădiri și silozuri. Porumbul, grâul, iarba și florile nu le opresc.
 
@@ -110,7 +153,15 @@ Al treilea argument este un număr de cadre după care viewer-ul se închide, pe
 - **Descărcarea e de 3 ori mai rapidă:** circa 35 s pentru un buncăr plin, față de aproximativ 105 s la o combină reală.
 - Boabele din buncăr sunt o suprafață plană care urcă (nu un con de boabe), iar jetul care cade din burlan e static.
 - Interiorul combinei (sita, rotorul, curățirea) nu e modelat: se văd doar caroseria și ce e la exterior.
-- Fermierul nu urcă scările și nu intră în casă (casa e marcată ca obstacol). Pe jos, vehiculele sunt ocolite ca niște cercuri, nu după forma lor exactă.
+- Pe jos, vehiculele sunt ocolite ca niște cercuri, nu după forma lor exactă.
+- Doar mersul pe jos e la persoana întâi; vehiculele se conduc tot cu camera din spate.
+- Randarea face o rază de lumină pe pixel pe cadru, așa că, cât te miști, imaginea are zgomot (se curăță când stai pe loc).
+- Lama coasei are 3,9 mm grosime (un micro-voxel), față de circa 1 mm la o lamă reală.
+- Brațele fermierului sunt așezate geometric pe mânere, nu animate cu un schelet complet.
+- La somn, fermierul nu se întinde în pat: imaginea doar se întunecă și se luminează.
+- O lovitură de coasă taie dintr-odată toată fâșia de 0,95–1,5 m din arc, nu fir cu fir pe măsură ce trece lama.
+- Iarba cosită nu mai crește la loc. Pologul de grâu se pune doar pe celulele cosite, nu și peste porumb.
+- Dâra de lumină a lamei și firele care zboară sunt desenate peste imagine, nu fac parte din scena randată (nu fac umbră).
 - Legumele și fructele sunt statice: nu cresc, nu se culeg și nu se mișcă în vânt. Vehiculele și fermierul trec prin plante; doar stâlpii spalierului de castraveți sunt obstacole.
 - Frunzele sunt foi subțiri din micro-voxeli, așa că, privite de aproape și din unghi, se văd „trepte” fine pe suprafața lor.
 - Modelele sunt făcute după combine, silozuri și tractoare reale, dar fără logo-uri sau nume de mărci.
@@ -140,7 +191,11 @@ Al treilea argument este un număr de cadre după care viewer-ul se închide, pe
 | `src/detail.h` | Grila de micro-voxeli a lanului de grâu |
 | `src/wheat.h/.cpp` | Lanul de grâu |
 | `src/main.cpp` | Randare într-un fișier PPM |
-| `src/viewer.cpp` | Viewer interactiv SDL2 |
+| `src/viewer.cpp` | Viewer interactiv SDL2: persoana întâi, ceas, somn, cosit |
+| `src/player.h/.cpp` | Mersul la persoana întâi: coliziune cu casa, ușa, treptele, săritura |
+| `src/scythe.h/.cpp` | Coasa: modelul, mișcarea loviturii, brațele care o țin |
+| `src/mow.h/.cpp` | Cositul: ce taie lama și unde cade iarba tăiată |
+| `src/hud.h/.cpp` | Text pe ecran, cruciuliță, întunecarea la somn, dâra lamei și firele care zboară |
 
 ## Ce modifici ca să experimentezi
 
@@ -152,5 +207,7 @@ Al treilea argument este un număr de cadre după care viewer-ul se închide, pe
 - Silozurile: `make_silo_site()` în `src/silo.cpp`, iar pozițiile lor în `src/silo.h`.
 - Tractorul: `make_body()` și `make_wheel()` din `src/tractor.cpp`, iar viteza în `step_tractor()`.
 - Casa: `make_barn_house()` în `src/house.cpp`, iar locul ei în `kHouseOrigin` din `src/house.h`.
-- Lumina: `lighting_for()` din `src/renderer.cpp`. Culorile: `albedo_of()` și `albedo_at()`. Luciul: `gloss_of()`.
+- Lumina: `lighting_for()` și ciclul zi-noapte `lighting_at()` din `src/renderer.cpp`. Culorile: `albedo_of()` și `albedo_at()`. Luciul: `gloss_of()`.
 - Vântul: `src/wind.h/.cpp`, iar intensitățile tastei V în `wind_strengths` din `src/viewer.cpp`.
+- Coasa: forma în `make_scythe()` și lovitura în `scythe_pose()` din `src/scythe.cpp`; cât de departe taie în `kMowInner` / `kMowOuter` din `src/mow.h`.
+- Mersul la persoana întâi: vitezele, săritura și înălțimea ochilor în `src/player.cpp` / `src/player.h`; ora de start și durata somnului în `src/viewer.cpp`.

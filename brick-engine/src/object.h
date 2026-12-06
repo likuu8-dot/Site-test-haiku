@@ -29,6 +29,13 @@ public:
         centre_world_ = position + frame_.to_world(centre_ * scale);
     }
 
+    // Moves and turns it (a door on its hinges).
+    void set_pose(Vec3 position, float yaw) {
+        position_ = position;
+        frame_ = Frame(yaw);
+        centre_world_ = position + frame_.to_world(centre_ * scale_);
+    }
+
     bool trace(const Ray& ray, float max_t, Hit& hit) const override {
         const Vec3 oc = ray.origin - centre_world_;
         const float b = dot(oc, ray.dir), c = dot(oc, oc) - radius_ * radius_;

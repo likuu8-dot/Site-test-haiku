@@ -61,6 +61,38 @@ Meadow::Meadow() {
         }
         grass_ = t.finish();
     }
+    {
+        // Stubble: what a scythe leaves, cut 3-6 cm above the ground, with a few low leaves.
+        TileBuilder t(kGrassX, 1, kGrassZ);
+        Rng r{4242u};
+        for (int i = 0; i < 2600; ++i) {
+            const float x = r.next() * float(kGrassX), z = r.next() * float(kGrassZ);
+            const float h = 0.25f + 0.25f * r.next();
+            const int part = r.next() < 0.3f ? DryBlade : Blade;
+            for (float y = 0.0f; y < h; y += kStep * 0.8f) t.put(Vec3{x + 0.1f * y * (r.next() - 0.5f), y, z}, part);
+        }
+        stubble_ = t.finish();
+    }
+    {
+        // Swath: blades and stems lying across each other, more of them in the middle of the row.
+        TileBuilder t(kGrassX, 1, kGrassZ);
+        Rng r{9191u};
+        for (int i = 0; i < 1800; ++i) {
+            const float x = r.next() * float(kGrassX), z = r.next() * float(kGrassZ);
+            const float len = 1.2f + 1.6f * r.next();               // 15-35 cm long blades
+            const float a = 0.6f + (r.next() - 0.5f) * 1.4f;          // mostly lying the same way
+            const Vec3 d{std::cos(a), 0.0f, std::sin(a)};
+            float y = 0.05f + 0.55f * r.next() * r.next();
+            const int part = r.next() < 0.35f ? DryBlade : r.next() < 0.05f ? SeedHead : Blade;
+            Vec3 p{x, y, z};
+            for (float s = 0.0f; s < len; s += kStep * 0.8f) {
+                t.put(p, part);
+                p = p + d * (kStep * 0.8f) + Vec3{0.0f, (r.next() - 0.5f) * 0.05f, 0.0f};
+                p.y = std::min(0.95f, std::max(0.0f, p.y));
+            }
+        }
+        swath_ = t.finish();
+    }
     for (int v = 0; v < 4; ++v) {
         TileBuilder t(1, 1, 1);
         Rng r{uint32_t(777 + v * 31)};
@@ -81,6 +113,9 @@ Meadow::Meadow() {
 }
 
 const DetailBlock* Meadow::block(uint8_t m, int x, int y, int z) const {
+    const int tx = ((x % kGrassX) + kGrassX) % kGrassX, tz = ((z % kGrassZ) + kGrassZ) % kGrassZ;
+    if (m == Stubble) return y == 1 ? stubble_.at(tx, 0, tz) : nullptr;
+    if (m == Swath) return swath_.at(tx, 0, tz);
     if (m == TallGrass) {
         const int ly = std::min(std::max(y - 1, 0), kGrassY - 1);
         return grass_.at(((x % kGrassX) + kGrassX) % kGrassX, ly, ((z % kGrassZ) + kGrassZ) % kGrassZ);
@@ -89,6 +124,8 @@ const DetailBlock* Meadow::block(uint8_t m, int x, int y, int z) const {
 }
 
 uint8_t Meadow::part_material(uint8_t m, int part) const {
+    if (m == Stubble) return part == Blade ? TallGrass : WheatLeaf;
+    if (m == Swath) return part == Blade ? CutGrass : part == DryBlade ? TallGrass : WheatStem;
     if (m == TallGrass) return part == Blade ? TallGrass : part == DryBlade ? WheatLeaf : WheatStem;
     switch (part) {
         case Stem: return TallGrass;

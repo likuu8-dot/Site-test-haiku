@@ -28,6 +28,10 @@ set(BRICK_CORE
   src/combine.cpp
   src/character.cpp
   src/crops.cpp
+  src/player.cpp
+  src/scythe.cpp
+  src/hud.cpp
+  src/mow.cpp
 )
 
 function(brick_warnings target)

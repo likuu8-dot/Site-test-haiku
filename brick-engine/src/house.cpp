@@ -138,9 +138,11 @@ void openings(MicroModel& m) {
     window_z(m, 0.0f, kWall, 26.0f, 38.0f, 40.0f, 52.0f);
 
     // Entrance on the west side: an oak door with a black handle, and a glass side light.
+    // The door leaf itself is a separate model that turns on its hinges (make_house_door).
     box(m, {W0, 1.0f, 96.0f}, {W1, 18.6f, 104.0f}, Empty);
-    box(m, {0.6f, 1.0f, 96.2f}, {1.3f, 18.4f, 103.8f}, Oak);
-    box(m, {0.2f, 9.0f, 102.2f}, {0.6f, 9.5f, 103.2f}, BlackTrim);
+    box(m, {0.2f, 1.0f, 95.6f}, {1.7f, 18.6f, 96.0f}, Oak);     // frame: jambs and head
+    box(m, {0.2f, 1.0f, 104.0f}, {1.7f, 18.6f, 104.4f}, Oak);
+    box(m, {0.2f, 18.4f, 96.0f}, {1.7f, 18.8f, 104.0f}, Oak);
     window_x(m, W0, W1, 104.2f, 107.4f, 1.0f, 18.6f);
 
     // South gable: a sliding glass door below, the whole gable glazed above.
@@ -160,14 +162,14 @@ void openings(MicroModel& m) {
 }
 
 void trusses(MicroModel& m) {
-    // Douglas fir scissor trusses, exposed under the roof, about every 1.2 m.
-    const float heel = kEaves + 1.0f;
-    const float cross_x = kW * 0.5f + 14.5f, cross_y = roof_under(cross_x) - 0.6f;
+    // Douglas fir rafters with collar ties, exposed under the roof, about every 1.2 m. The ties
+    // are 2.45 m above the first floor, so there is headroom under them everywhere one can stand.
+    const float tie_y = kFirst + 19.6f;
+    const float tie_x0 = tie_y - kEaves + 0.9f, tie_x1 = kW - tie_x0; // where the tie meets the rafters
     for (float z = 10.0f; z < kL - 4.0f; z += 9.6f) {
         capsule(m, {kIn0, roof_under(kIn0) - 0.6f, z}, {kW * 0.5f, roof_under(kW * 0.5f) - 0.6f, z}, 0.55f, Oak);
         capsule(m, {kInX1, roof_under(kInX1) - 0.6f, z}, {kW * 0.5f, roof_under(kW * 0.5f) - 0.6f, z}, 0.55f, Oak);
-        capsule(m, {kIn0 + 0.5f, heel, z}, {cross_x, cross_y, z}, 0.55f, Oak);
-        capsule(m, {kInX1 - 0.5f, heel, z}, {kW - cross_x, cross_y, z}, 0.55f, Oak);
+        box(m, {tie_x0, tie_y - 0.5f, z - 0.45f}, {tie_x1, tie_y + 0.5f, z + 0.45f}, Oak);
     }
     box(m, {kIn0, kEaves - 0.8f, kIn0}, {kIn0 + 1.2f, kEaves + 0.6f, kInZ1}, Oak);   // wall plates
     box(m, {kInX1 - 1.2f, kEaves - 0.8f, kIn0}, {kInX1, kEaves + 0.6f, kInZ1}, Oak);
@@ -306,24 +308,26 @@ void ground_floor(MicroModel& m, std::vector<HouseLamp>& lamps) {
 // ---- Open-plan first floor --------------------------------------------------------------
 
 void stairs(MicroModel& m) {
-    // Straight oak stair along the east wall, 16 open treads from the hall to the first floor.
+    // Straight oak stair along the east wall, 16 open treads (rise 18 cm, going 25 cm). It starts
+    // in the hall near the master bedroom and climbs north to the first floor.
     const int n = 16;
     const float rise = (kFirst - 1.0f) / float(n);
     for (int i = 0; i < n; ++i) {
-        const float top = 1.0f + rise * float(i + 1), z = 72.0f + 2.0f * float(i);
+        const float top = 1.0f + rise * float(i + 1), z = 100.0f - 2.0f * float(i);
         box(m, {49.0f, top - 0.45f, z}, {kInX1, top, z + 2.3f}, Oak);
     }
-    capsule(m, {48.8f, 0.6f, 72.0f}, {48.8f, kFirst - 0.4f, 104.3f}, 0.6f, Oak);    // stringer
-    capsule(m, {48.8f, 9.0f, 72.0f}, {48.8f, kFirst + 8.0f, 104.0f}, 0.25f, Oak);   // handrail
+    capsule(m, {48.8f, 0.6f, 102.3f}, {48.8f, kFirst - 0.4f, 70.0f}, 0.6f, Oak);    // stringer
+    capsule(m, {48.8f, 9.0f, 102.3f}, {48.8f, kFirst + 8.0f, 70.0f}, 0.25f, Oak);   // handrail
     for (int i = 0; i < n; i += 3) {
-        const float z = 72.5f + 2.0f * float(i);
+        const float z = 101.2f - 2.0f * float(i);
         capsule(m, {48.8f, 1.0f + rise * float(i + 1), z}, {48.8f, 9.0f + rise * float(i + 1), z}, 0.15f, Oak);
     }
-    // Glass balustrade around the opening upstairs, with an oak handrail.
+    // Glass balustrade round the opening upstairs, with an oak handrail; the stair arrives at
+    // its north end.
     box(m, {47.6f, kFirst, 70.0f}, {47.9f, kFirst + 8.0f, 106.0f}, ClearGlass);
     box(m, {47.3f, kFirst + 8.0f, 70.0f}, {48.2f, kFirst + 8.5f, 106.0f}, Oak);
-    box(m, {47.6f, kFirst, 69.7f}, {kInX1, kFirst + 8.0f, 70.0f}, ClearGlass);
-    box(m, {47.3f, kFirst + 8.0f, 69.4f}, {kInX1, kFirst + 8.5f, 70.3f}, Oak);
+    box(m, {47.6f, kFirst, 105.7f}, {kInX1, kFirst + 8.0f, 106.0f}, ClearGlass);
+    box(m, {47.3f, kFirst + 8.0f, 105.4f}, {kInX1, kFirst + 8.5f, 106.3f}, Oak);
 }
 
 // Pendant: a long cord from the roof, a black dome shade and a bulb. Returns the light.
@@ -489,6 +493,37 @@ House make_barn_house(Vec3 origin) {
     living(m, h.lamps);
     m.bake();
     return h;
+}
+
+MicroModel make_house_door() {
+    // Oak door, 0.95 x 2.18 m and 9 cm thick, of vertical boards with a black lever handle on
+    // both sides and a key plate. Model space: the hinge line is the y axis, the door runs
+    // along +z (0 .. 7.6), its faces at x = -0.35 (outside) and x = +0.35 (inside).
+    MicroModel m({-1.0f, 0.0f, -0.2f}, {1.0f, 17.6f, 7.8f});
+    m.paint({-0.35f, 0.0f, 0.0f}, {0.35f, 17.4f, 7.6f}, [](Vec3 p) -> uint8_t {
+        const float u = std::fmod(p.z, 1.52f);
+        const bool groove = u < 0.08f && p.z > 0.2f && std::fabs(p.x) > 0.27f;
+        return groove ? uint8_t(Empty) : uint8_t(Oak);
+    });
+    for (const float side : {-1.0f, 1.0f}) {
+        const float x0 = side * 0.35f, x1 = side * 0.75f;
+        box(m, {std::min(x0, x1), 7.6f, 6.5f}, {std::max(x0, x1), 9.8f, 6.9f}, BlackTrim);        // rose plate
+        box(m, {std::min(x0, x1 + side * 0.1f), 8.7f, 5.2f}, {std::max(x0, x1 + side * 0.1f), 9.1f, 6.9f}, BlackTrim); // lever
+        box(m, {std::min(x0, x0 + side * 0.15f), 6.6f, 6.55f}, {std::max(x0, x0 + side * 0.15f), 7.3f, 6.85f}, Metal); // key plate
+    }
+    m.bake();
+    return m;
+}
+
+std::vector<HouseBed> house_beds(const House& house) {
+    const Vec3 o = house.origin;
+    return {{o.x + 10.0f, o.z + kIn0, o.x + 22.8f, o.z + 19.0f},
+            {o.x + 51.0f, o.z + kIn0, o.x + 58.2f, o.z + 19.0f},
+            {o.x + 24.6f, o.z + 113.6f, o.x + 39.0f, o.z + 129.6f}};
+}
+
+bool inside_house(const House& house, float x, float z) {
+    return x >= house.origin.x && x < house.origin.x + kW && z >= house.origin.z && z < house.origin.z + kL;
 }
 
 void mark_house_footprint(World& world, const House& house) {

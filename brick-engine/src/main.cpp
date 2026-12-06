@@ -43,6 +43,8 @@ int main(int argc, char** argv) {
     const House house = make_barn_house(kHouseOrigin);
     mark_house_footprint(scene, house);
     const HouseObject house_object(house);
+    const MicroModel door_model = make_house_door();
+    const ModelObject door_object(door_model, house.origin + kDoorHinge, 0.0f);
     const SiloSite silo = make_silo_site();
     mark_silo_footprint(scene);
     const ModelObject bin_a(silo.bin, kBinPos[0]), bin_b(silo.bin, kBinPos[1]), leg(silo.leg, kLegPos);
@@ -57,7 +59,7 @@ int main(int argc, char** argv) {
     CombineObject combine_object(combine_model);
     combine_object.set(combine);
     const CropFields crops;
-    scene.objects = {&house_object, &bin_a, &bin_b, &leg, &tractor_object, &combine_object, &crops};
+    scene.objects = {&house_object, &door_object, &bin_a, &bin_b, &leg, &tractor_object, &combine_object, &crops};
 
     settings.lamp_emission = 1.0f;
     settings.spot_lights = house_lights(house);

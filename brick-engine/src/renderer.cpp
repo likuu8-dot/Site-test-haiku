@@ -107,6 +107,12 @@ Vec3 albedo_of(uint8_t m) {
         case CucumberPale: return {0.42f, 0.52f, 0.24f};
         case TrellisNet:   return {0.85f, 0.85f, 0.80f};
         case Straw:        return {0.58f, 0.48f, 0.27f};
+        case ScytheSteel:  return {0.13f, 0.14f, 0.16f};
+        case ScytheEdge:   return {0.82f, 0.82f, 0.84f};
+        case AshWood:      return {0.52f, 0.38f, 0.22f};
+        case Stubble:      return {0.30f, 0.40f, 0.12f};
+        case Swath:        return {0.36f, 0.48f, 0.15f};
+        case CutGrass:     return {0.20f, 0.40f, 0.08f};
         default:          return {1.00f, 0.00f, 1.00f}; // magenta = unknown material
     }
 }
@@ -400,6 +406,23 @@ Vec3 albedo_at(const Hit& h, const RenderSettings& s) {
         case Stone: a = a * (1.0f + r * 0.35f); break;
         case Hay:   a = a * (1.0f + r * 0.20f); break;
         case Straw: a = a * (1.0f + r * 0.3f + r2 * 0.2f); break;
+        case CutGrass: {
+            // Fresh blades, some already wilting to a duller yellow-green in the sun.
+            const float wilt = hash01(h.x, h.z, 77) * 0.3f;
+            a = a * (1.0f - wilt) + Vec3{0.42f, 0.44f, 0.16f} * wilt;
+            a = a * (1.0f + r * 0.25f);
+            break;
+        }
+        case AshWood: {
+            // Ash: long grain lines and a slightly polished, darker patina where the hands hold it.
+            const float grain = 0.88f + 0.12f * std::sin(float(h.x + h.z) * 1.7f + 3.0f * hash01(h.y / 16, 5, 9));
+            a = a * (grain + r * 0.08f);
+            break;
+        }
+        case ScytheSteel:
+            // Hammer-peened, blued steel: small patches of slightly different shade.
+            a = a * (1.0f + (hash01(h.x / 2, h.y, h.z / 2) - 0.5f) * 0.25f);
+            break;
         case Sand:  a = a * (1.0f + r * 0.12f); break;
         default:    a = a * (1.0f + r * 0.06f); break;
     }
@@ -436,6 +459,9 @@ Gloss gloss_of(uint8_t m) {
         case Iris:         return {0.04f, 0.02f, false};
         case Skin:         return {0.03f, 0.40f, false};
         case Leather:      return {0.04f, 0.30f, false};
+        case ScytheSteel:  return {0.50f, 0.16f, true};
+        case ScytheEdge:   return {0.92f, 0.03f, true};
+        case AshWood:      return {0.04f, 0.28f, false};
         case Lips:         return {0.03f, 0.25f, false};
         case Strawberry:   return {0.05f, 0.06f, false};
         case StrawberryPale: return {0.04f, 0.10f, false};
@@ -681,6 +707,55 @@ Lighting lighting_for(TimeOfDay t) {
             L.sky_average = Vec3{0.55f, 0.62f, 0.75f} * 0.22f;
             break;
     }
+    return L;
+}
+
+Lighting lighting_at(float hour, float* exposure) {
+    hour = std::fmod(std::fmod(hour, 24.0f) + 24.0f, 24.0f);
+    // Summer in Romania: sunrise about 5:30, sunset about 20:30, the sun up to about 62 degrees.
+    constexpr float kRise = 5.5f, kSet = 20.5f;
+    const float deg = kPi / 180.0f;
+    float elev, az;
+    if (hour >= kRise && hour <= kSet) {
+        const float k = (hour - kRise) / (kSet - kRise);
+        elev = 62.0f * std::sin(kPi * k);
+        az = kPi * k;                                   // east (+x) .. south (+z) .. west (-x)
+    } else {
+        const float since = hour > kSet ? hour - kSet : hour + 24.0f - kSet; // 0 .. 9 hours
+        elev = -20.0f * std::sin(kPi * since / (24.0f - (kSet - kRise)));
+        az = kPi + kPi * since / 9.0f;
+    }
+    const auto keyed = [&](float e, const Vec3 (&v)[4]) {
+        // Key elevations: night -12, dusk -3, golden 8, day 25 degrees.
+        static const float key[4] = {-12.0f, -3.0f, 8.0f, 25.0f};
+        if (e <= key[0]) return v[0];
+        for (int i = 1; i < 4; ++i)
+            if (e <= key[i]) {
+                const float t = (e - key[i - 1]) / (key[i] - key[i - 1]);
+                return v[i - 1] * (1.0f - t) + v[i] * t;
+            }
+        return v[3];
+    };
+    static const Vec3 zenith[4] = {{0.003f, 0.005f, 0.014f}, {0.044f, 0.088f, 0.187f}, {0.30f, 0.52f, 0.92f}, {0.14f, 0.32f, 0.78f}};
+    static const Vec3 horizon[4] = {{0.012f, 0.016f, 0.030f}, {0.30f, 0.20f, 0.16f}, {1.00f, 0.74f, 0.48f}, {0.62f, 0.74f, 0.90f}};
+    static const Vec3 average[4] = {{0.006f, 0.008f, 0.016f}, {0.11f, 0.12f, 0.16f}, {0.34f, 0.38f, 0.48f}, {0.30f, 0.38f, 0.55f}};
+    static const Vec3 sun[4] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {5.0f, 3.2f, 1.5f}, {4.6f, 4.0f, 3.2f}};
+
+    Lighting L;
+    L.zenith = keyed(elev, zenith);
+    L.horizon = keyed(elev, horizon);
+    L.sky_average = keyed(elev, average);
+    const float e = std::max(elev, 0.5f) * deg;
+    L.sun_dir = normalize(Vec3{std::cos(az) * std::cos(e), std::sin(e), std::sin(az) * std::cos(e)});
+    L.sun_color = keyed(elev, sun) * smoothstep(-1.0f, 4.0f, elev);
+    L.sun_cone = 0.009f;
+    if (elev < -2.0f) {
+        // The moon, high in the south-west, lights the night a little (and casts soft shadows).
+        L.sun_dir = normalize(Vec3{-0.35f, 0.62f, 0.70f});
+        L.sun_color = Vec3{0.050f, 0.058f, 0.080f} * smoothstep(-2.0f, -9.0f, elev);
+        L.sun_cone = 0.006f;
+    }
+    if (exposure) *exposure = 1.0f + 2.2f * smoothstep(2.0f, -12.0f, elev);
     return L;
 }
 

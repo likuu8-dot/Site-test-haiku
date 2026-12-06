@@ -13,7 +13,6 @@ namespace {
 constexpr float kPi = 3.14159265f;
 // Model units are 3.125 cm (32 per metre), a quarter of a world brick.
 constexpr float kScale = 0.25f;
-constexpr float kBaseY = 1.0f; // world height of the ground
 
 // Body measures, model units.
 constexpr float kThigh = 13.4f, kShin = 13.4f, kAnkle = 2.6f;
@@ -459,7 +458,7 @@ Xf mirror() {
 }
 
 bool is_solid(uint8_t m) {
-    return m != Empty && m != FlowerPink && m != FlowerYellow && m != FlowerWhite && m != TallGrass && m != Corn &&
+    return m != Empty && m != FlowerPink && m != FlowerYellow && m != FlowerWhite && m != TallGrass && m != Stubble && m != Swath && m != Corn &&
            m != Wheat;
 }
 
@@ -524,7 +523,7 @@ void CharacterObject::set(const Walker& w) {
 bool CharacterObject::trace(const Ray& ray, float max_t, Hit& hit) const {
     if (parts_.empty()) return false;
     const Frame f(w_.yaw);
-    const Vec3 origin{w_.x, kBaseY, w_.z};
+    const Vec3 origin{w_.x, w_.y, w_.z};
     const Vec3 centre = origin + Vec3{0.0f, 30.0f * kScale, 0.0f};
     const float radius = 34.0f * kScale;
     const Vec3 oc = ray.origin - centre;

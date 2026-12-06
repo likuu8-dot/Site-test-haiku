@@ -15,6 +15,8 @@
 //   corn field (corn.h)                           x 536..984, z 420..932
 //   pasture with a fence                          x 110..300, z 650..880
 //   pond                                          around x 390, z 780
+//   hay meadow, long grass for the scythe         x 492..552, z 174..246
 inline constexpr int kWorldX = 1024, kWorldY = 128, kWorldZ = 1024;
+inline constexpr int kHayX0 = 492, kHayX1 = 552, kHayZ0 = 174, kHayZ1 = 246;
 
 World make_farm_world();

@@ -50,6 +50,17 @@ uint32_t plant_seed(int row, int col) {
 
 int micro(float v) { return int(std::floor(v * float(kMicro))); }
 
+// Columns mown with the scythe, one byte per brick column of the field.
+std::vector<uint8_t>& cut_mask() {
+    static std::vector<uint8_t> m(size_t(kFieldX1 - kFieldX0) * size_t(kFieldZ1 - kFieldZ0), 0);
+    return m;
+}
+bool is_cut(float x, float z) {
+    const int cx = int(std::floor(x)) - kFieldX0, cz = int(std::floor(z)) - kFieldZ0;
+    if (cx < 0 || cz < 0 || cx >= kFieldX1 - kFieldX0 || cz >= kFieldZ1 - kFieldZ0) return false;
+    return cut_mask()[size_t(cz) * size_t(kFieldX1 - kFieldX0) + size_t(cx)] != 0;
+}
+
 // Writes micro-voxels with blocks from its own pool. It remembers the last brick,
 // since a plant writes many micro-voxels in a row into the same one.
 class Writer {
@@ -82,6 +93,12 @@ void draw_plant(Writer& w, int row, int col, float time, float strength) {
 
     const float bx = float(kFieldX0) + (float(col) + 0.5f) * kPlantSpacing + (r.next() - 0.5f) * 0.2f;
     const float bz = kRow0 + float(row) * kRowSpacing + (r.next() - 0.5f) * 0.15f;
+    if (is_cut(bx, bz)) {
+        // Mown: a stiff stubble 5-8 cm high, cut at a slant.
+        const float h = 0.4f + 0.25f * r.next();
+        for (float y = 0.0f; y < h; y += kStep * 0.9f) w.put(Vec3{bx, 1.0f + y, bz}, Stem);
+        return;
+    }
     const float H = 6.0f + 1.2f * r.next(); // 75-90 cm up to the top of the ear
     const float E = 0.68f + 0.12f * r.next(); // ear 8.5-10 cm
     const float face = r.next() * 2.0f * kPi;
@@ -222,3 +239,14 @@ void build_wheat(DetailGrid& grid, float time, float strength, int threads) {
         for (auto& t : workers) t.join();
     }
 }
+
+bool cut_wheat(int x, int z) {
+    const int cx = x - kFieldX0, cz = z - kFieldZ0;
+    if (cx < 0 || cz < 0 || cx >= kFieldX1 - kFieldX0 || cz >= kFieldZ1 - kFieldZ0) return false;
+    uint8_t& c = cut_mask()[size_t(cz) * size_t(kFieldX1 - kFieldX0) + size_t(cx)];
+    if (c) return false;
+    c = 1;
+    return true;
+}
+
+bool wheat_is_cut(int x, int z) { return is_cut(float(x) + 0.5f, float(z) + 0.5f); }

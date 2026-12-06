@@ -28,7 +28,7 @@ float wind_gust(float x, float z, float time) {
 }
 
 WindModel make_wind_model(const World& world) {
-    WindModel m{world, {}, {}, {}};
+    WindModel m{world, {}, {}, {}, {}};
     World& bare = m.bare;
     const int nx = world.nx(), ny = world.ny(), nz = world.nz();
 
@@ -95,6 +95,7 @@ WindModel make_wind_model(const World& world) {
             const uint32_t group = uint32_t(m.anchors.size());
             m.anchors.push_back({float(x), float(z), hash_phase(x, z)});
             for (int y = 2; y < ny && world.get(x, y, z) == TallGrass; ++y) {
+                m.columns[uint32_t(x) << 16 | uint32_t(z)].push_back(uint32_t(m.voxels.size()));
                 m.voxels.push_back({int16_t(x), int16_t(y), int16_t(z), TallGrass, 0.6f * float(y - 1), group});
                 bare.set(x, y, z, Empty);
             }
@@ -123,6 +124,7 @@ void apply_wind(World& out, WindModel& m, float time, float strength) {
     }
 
     for (const WindModel::Voxel& v : m.voxels) {
+        if (v.material == Empty) continue; // cut down (mown with the scythe)
         const float a = along[v.group] * v.bend, c = across[v.group] * v.bend;
         const int x = v.x + int(std::lround(a * kWindDirX - c * kWindDirZ));
         const int z = v.z + int(std::lround(a * kWindDirZ + c * kWindDirX));
@@ -131,4 +133,19 @@ void apply_wind(World& out, WindModel& m, float time, float strength) {
             m.written.push_back({int16_t(x), v.y, int16_t(z)});
         }
     }
+}
+
+int remove_wind_column(WindModel& m, World& out, int x, int z, int y0) {
+    const auto it = m.columns.find(uint32_t(x) << 16 | uint32_t(z));
+    if (it == m.columns.end()) return 0;
+    int n = 0;
+    for (const uint32_t i : it->second) {
+        WindModel::Voxel& v = m.voxels[i];
+        if (v.y < y0 || v.material == Empty) continue;
+        v.material = Empty;
+        m.bare.set(v.x, v.y, v.z, Empty);
+        if (out.get(v.x, v.y, v.z) == TallGrass) out.set(v.x, v.y, v.z, Empty);
+        ++n;
+    }
+    return n;
 }

@@ -39,6 +39,9 @@ public:
     // through (see passes() in raycast.h).
     bool trace(Vec3 origin, Vec3 dir, float max_t, TraceHit& hit, uint8_t pass = 0) const;
 
+    // Material of the micro-voxel at a point of model space (bricks), Empty outside the model.
+    uint8_t material_at(Vec3 p) const;
+
     // Centres of the bricks that hold anything, in model space (for collisions).
     std::vector<Vec3> occupied_brick_centres() const;
 

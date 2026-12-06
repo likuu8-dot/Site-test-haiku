@@ -35,6 +35,9 @@ struct Lighting {
 
 enum class TimeOfDay { Day, GoldenHour, Dusk };
 Lighting lighting_for(TimeOfDay t);
+// Light at a time of day on a summer day (hour 0..24, sunrise 5:30, sunset 20:30), with the moon
+// at night. exposure, if given, gets a brighter exposure for the night.
+Lighting lighting_at(float hour, float* exposure = nullptr);
 
 struct RenderSettings {
     int width = 800;

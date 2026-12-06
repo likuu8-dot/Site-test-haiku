@@ -39,7 +39,7 @@ struct RenderSettings {
     int height = 600;
     int spp = 64;               // samples per pixel used by render()
     int threads = 0;            // 0 = hardware concurrency
-    float fog_density = 0.0007f; // per brick, higher = thicker haze
+    float fog_density = 0.00045f; // per brick, higher = thicker haze
     float exposure = 1.0f;
     Lighting lighting = lighting_for(TimeOfDay::Day);
     float headlight_emission = 0.0f; // glow of the Headlight voxels, 0 = off

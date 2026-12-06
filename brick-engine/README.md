@@ -10,6 +10,7 @@ Un motor voxel scris în C++20, fără motor extern, pentru o fermă cozy făcut
 - Orizont: relief îndepărtat, cu dealuri și ceață, dincolo de fermă.
 - Vegetație: copaci de foioase, pini și mesteacăni, arbuști, iarbă înaltă, stuf, pietre.
 - Tractor: roțile se rotesc în funcție de distanța parcursă, iar farurile se aprind cu L.
+- Realism: fiecare cărămidă are o nuanță ușor diferită (pete de iarbă uscată și verde, frunze diferite de la un copac la altul, scânduri la hambar, spice aurii la grâu), nori procedurali, reflexii (apa are valuri mici, metalul, geamurile și vopseaua tractorului lucesc mai tare la unghiuri mici), dealuri cu pădure și pajiști.
 
 Singura dependență opțională este SDL2, pentru viewer.
 
@@ -75,5 +76,6 @@ Al treilea argument este un număr de cadre după care se închide, pentru teste
 - Orizontul: `terrain_height()` în `src/renderer.cpp`.
 - Lumină: presetele zilei în `lighting_for()` din `src/renderer.cpp` (direcția soarelui, culoarea, mărimea discului pentru umbre și culorile cerului).
 - Ceață: `fog_density` în `RenderSettings`.
-- Culori: `albedo_of()` în `src/renderer.cpp`.
+- Culori: `albedo_of()` (culoarea de bază) și `albedo_at()` (variațiile per cărămidă) în `src/renderer.cpp`.
+- Luciu și reflexii: `gloss_of()`. Valurile apei: `water_normal()`. Norii: `sky()`.
 - Viteza tractorului: `step_tractor()` în `src/tractor.cpp`.

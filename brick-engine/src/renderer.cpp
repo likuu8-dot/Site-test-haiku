@@ -97,20 +97,152 @@ Vec3 sun_direction_sample(const Lighting& L, Rng& rng) {
     return normalize(L.sun_dir + t * (r * std::cos(phi)) + b * (r * std::sin(phi)));
 }
 
-// Sky radiance seen in direction d: gradient, bright sun disc and a soft glow around it.
-Vec3 sky(Vec3 d, const RenderSettings& s) {
+// ---- Noise, used for colour variation, water ripples and clouds ----
+
+uint32_t hash3(int x, int y, int z) {
+    uint32_t h = uint32_t(x) * 73856093u ^ uint32_t(y) * 19349663u ^ uint32_t(z) * 83492791u;
+    h ^= h >> 13;
+    h *= 0x5bd1e995u;
+    h ^= h >> 15;
+    return h;
+}
+
+float hash01(int x, int y, int z) { return float(hash3(x, y, z) & 0xffffffu) * (1.0f / 16777216.0f); }
+
+// Smooth 2D value noise in [0, 1].
+float value_noise(float x, float z) {
+    const float fx = std::floor(x), fz = std::floor(z);
+    const int ix = int(fx), iz = int(fz);
+    float tx = x - fx, tz = z - fz;
+    tx = tx * tx * (3.0f - 2.0f * tx);
+    tz = tz * tz * (3.0f - 2.0f * tz);
+    const float a = hash01(ix, 0, iz), b = hash01(ix + 1, 0, iz);
+    const float c = hash01(ix, 0, iz + 1), d = hash01(ix + 1, 0, iz + 1);
+    const float ab = a + (b - a) * tx, cd = c + (d - c) * tx;
+    return ab + (cd - ab) * tz;
+}
+
+// Fractal noise: several octaves of value noise, in [0, 1].
+float fbm(float x, float z, int octaves) {
+    float sum = 0.0f, amp = 0.5f, norm = 0.0f;
+    for (int i = 0; i < octaves; ++i) {
+        sum += amp * value_noise(x, z);
+        norm += amp;
+        x = x * 2.03f + 17.1f;
+        z = z * 2.03f - 9.7f;
+        amp *= 0.5f;
+    }
+    return sum / norm;
+}
+
+// Sky radiance seen in direction d: gradient, clouds, bright sun disc and a soft glow.
+// sun_disc = false for diffuse bounces: the sun is already counted by the shadow ray,
+// and hitting its tiny, very bright disc by chance would only add bright speckles.
+Vec3 sky(Vec3 d, const RenderSettings& s, bool sun_disc = true) {
     const float up = std::clamp(d.y, 0.0f, 1.0f);
     const Lighting& L = s.lighting;
     Vec3 c = L.horizon * (1.0f - std::sqrt(up)) + L.zenith * std::sqrt(up);
+
+    // Clouds: fractal noise projected on a layer high above, so they shrink towards the horizon.
+    // Their colour comes from the sky and the sun, so they turn warm at golden hour.
+    float cloud_alpha = 0.0f;
+    if (d.y > 0.02f) {
+        const float u = d.x / d.y * 0.9f, v = d.z / d.y * 0.9f;
+        const float n = fbm(u + 3.0f, v - 7.0f, 5);
+        float cover = std::clamp((n - 0.52f) / 0.2f, 0.0f, 1.0f);
+        cover = cover * cover * (3.0f - 2.0f * cover);
+        const float horizon_fade = std::clamp((d.y - 0.02f) / 0.15f, 0.0f, 1.0f);
+        cloud_alpha = cover * horizon_fade * 0.95f;
+        const float thick = std::clamp((n - 0.52f) / 0.35f, 0.0f, 1.0f);
+        const Vec3 cloud = (L.horizon * 0.85f + L.sun_color * 0.16f) * (1.0f - 0.35f * thick);
+        c = c * (1.0f - cloud_alpha) + cloud * cloud_alpha;
+    }
+
     const float sd = std::max(0.0f, dot(d, L.sun_dir));
-    const float disc = std::pow(sd, 2000.0f) * 40.0f;   // sun disc
-    const float glow = std::pow(sd, 12.0f) * 0.25f;      // warm halo around it
+    const float disc = sun_disc ? std::pow(sd, 2000.0f) * 40.0f * (1.0f - cloud_alpha) : 0.0f; // sun disc, hidden by clouds
+    const float glow = std::pow(sd, 12.0f) * 0.25f;                           // warm halo around it
     return c + L.sun_color * disc + Vec3{1.0f, 0.9f, 0.7f} * glow;
 }
 
 float smoothstep(float a, float b, float x) {
     const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
     return t * t * (3.0f - 2.0f * t);
+}
+
+// Colour of the brick that was hit, with variation so surfaces do not look flat:
+// large patches (dry and lush grass, darker soil), a tint per tree, one shade per
+// barn board or roof row, and a small random jitter per voxel.
+Vec3 albedo_at(const Hit& h) {
+    Vec3 a = albedo_of(h.material);
+    const float r = hash01(h.x, h.y, h.z) - 0.5f;                 // per-voxel jitter, -0.5 .. 0.5
+    const float r2 = hash01(h.x + 911, h.y - 37, h.z + 101) - 0.5f;
+    switch (h.material) {
+        case Grass:
+        case TallGrass: {
+            const float n = fbm(h.x * 0.025f, h.z * 0.025f, 3);
+            const float dry = smoothstep(0.55f, 0.75f, n) * 0.6f;
+            const float lush = (1.0f - smoothstep(0.25f, 0.45f, n)) * 0.25f;
+            a = a * (1.0f - dry) + Vec3{0.40f, 0.40f, 0.14f} * dry;
+            a = a * (1.0f - lush);
+            if (h.material == TallGrass && h.y >= 2) a = a * 1.15f; // lighter tips
+            a = Vec3{a.x * (1.0f + r * 0.30f), a.y * (1.0f + r * 0.25f + r2 * 0.10f), a.z * (1.0f + r * 0.30f)};
+            break;
+        }
+        case Leaves:
+        case PineLeaves: {
+            const float tint = fbm(h.x * 0.04f + 50.0f, h.z * 0.04f, 2);
+            a = Vec3{a.x * (0.8f + 0.5f * tint), a.y * (0.9f + 0.2f * tint), a.z * (1.1f - 0.3f * tint)};
+            a = a * (1.0f + r * 0.45f);
+            break;
+        }
+        case Dirt:
+            a = a * ((0.8f + 0.4f * fbm(h.x * 0.05f, h.z * 0.05f, 2)) * (1.0f + r * 0.30f));
+            break;
+        case Wheat:
+            a = h.y >= 5 ? Vec3{0.86f, 0.68f, 0.26f} : Vec3{0.55f, 0.52f, 0.20f}; // golden ears, greener stalks
+            a = a * (1.0f + r * 0.25f);
+            break;
+        case BarnRed:
+            a = a * (1.0f + (hash01((h.x + h.z) / 2, 7, 3) - 0.5f) * 0.25f + r * 0.06f); // vertical boards
+            break;
+        case Roof:
+            a = a * (1.0f + (hash01(h.y, 11, (h.x + h.z) / 4) - 0.5f) * 0.35f + r * 0.10f); // shingle rows
+            break;
+        case Wood:  a = a * (1.0f + r * 0.25f); break;
+        case Stone: a = a * (1.0f + r * 0.35f); break;
+        case Hay:   a = a * (1.0f + r * 0.20f); break;
+        case Sand:  a = a * (1.0f + r * 0.12f); break;
+        default:    a = a * (1.0f + r * 0.06f); break;
+    }
+    return a;
+}
+
+// Glossy coat on top of the diffuse colour: f0 is the reflectance seen head-on.
+// Metals tint their reflection with their own colour.
+struct Gloss {
+    float f0;
+    float roughness;
+    bool metallic;
+};
+
+Gloss gloss_of(uint8_t m) {
+    switch (m) {
+        case Water:      return {0.02f, 0.03f, false};
+        case Glass:      return {0.04f, 0.00f, false};
+        case TractorRed: return {0.05f, 0.12f, false};
+        case Rim:        return {0.05f, 0.15f, false};
+        case Metal:      return {0.55f, 0.25f, true};
+        default:         return {0.00f, 0.00f, false};
+    }
+}
+
+// Small ripples on the water: the surface normal follows the slope of a noise field.
+Vec3 water_normal(Vec3 p) {
+    const float k = 0.6f, e = 0.3f;
+    const float h0 = fbm(p.x * k, p.z * k, 2);
+    const float hx = fbm((p.x + e) * k, p.z * k, 2);
+    const float hz = fbm(p.x * k, (p.z + e) * k, 2);
+    return normalize(Vec3{-(hx - h0) / e * 0.6f, 1.0f, -(hz - h0) / e * 0.6f});
 }
 
 // Height of the terrain beyond the farm. Flat (height 1, the top of the ground layer)
@@ -141,9 +273,9 @@ bool terrain_hit(Vec3 o, Vec3 d, float max_t, float& t_out) {
 }
 
 // Radiance of a ray that did not hit any brick: terrain on the horizon, otherwise the sky.
-Vec3 miss_radiance(Vec3 origin, Vec3 dir, const RenderSettings& s) {
+Vec3 miss_radiance(Vec3 origin, Vec3 dir, const RenderSettings& s, bool sun_disc = true) {
     float t = 0.0f;
-    if (!terrain_hit(origin, dir, 6000.0f, t)) return sky(dir, s);
+    if (!terrain_hit(origin, dir, 6000.0f, t)) return sky(dir, s, sun_disc);
 
     const Vec3 p = origin + dir * t;
     const float e = 1.0f;
@@ -151,7 +283,8 @@ Vec3 miss_radiance(Vec3 origin, Vec3 dir, const RenderSettings& s) {
     const float dhdz = (terrain_height(p.x, p.z + e) - terrain_height(p.x, p.z - e)) / (2.0f * e);
     const Vec3 n = normalize(Vec3{-dhdx, 1.0f, -dhdz});
     const float h = terrain_height(p.x, p.z);
-    const Vec3 albedo = h > 60.0f ? Vec3{0.07f, 0.17f, 0.08f} : Vec3{0.18f, 0.34f, 0.12f}; // forest or meadow
+    const float forest = std::clamp(smoothstep(40.0f, 90.0f, h) + (fbm(p.x * 0.01f, p.z * 0.01f, 3) - 0.5f), 0.0f, 1.0f);
+    const Vec3 albedo = Vec3{0.18f, 0.34f, 0.12f} * (1.0f - forest) + Vec3{0.07f, 0.17f, 0.08f} * forest;
 
     const Lighting& L = s.lighting;
     const float ndl = std::max(0.0f, dot(n, L.sun_dir));
@@ -185,6 +318,16 @@ Vec3 spot_term(const World& w, Vec3 p, Vec3 n, const SpotLight& light) {
     return light.intensity * (ndl * cone / ((dist2 + 1.0f) * kPi));
 }
 
+// Light arriving along a reflected ray: sky, terrain, or a surface lit by the sun.
+Vec3 reflected_radiance(const World& w, Vec3 p, Vec3 dir, const RenderSettings& s, Rng& rng) {
+    const Hit h = cast_ray(w, Ray{p, dir}, kFar);
+    if (!h.hit) return miss_radiance(p, dir, s);
+    if (length(h.normal) == 0.0f) return {};
+    if (h.material == Headlight && s.headlight_emission > 0.0f) return kHeadlightColor * s.headlight_emission;
+    const Vec3 p2 = p + dir * h.t + h.normal * kSelfOffset;
+    return mul(albedo_at(h), sun_term(w, p2, h.normal, rng, s) + s.lighting.sky_average * 0.5f);
+}
+
 // One light path: camera ray, direct light (sun and headlights) and one diffuse bounce.
 // The bounce ray sees the sky or terrain, or hits a surface lit by the sun.
 // Over many samples this gives soft shadows, colour bleeding and sky light.
@@ -201,7 +344,7 @@ Vec3 trace_path(const World& w, const Ray& ray, const RenderSettings& s, Rng& rn
 
     const Vec3 n = hit.normal;
     const Vec3 p = ray.origin + ray.dir * hit.t + n * kSelfOffset;
-    const Vec3 albedo = albedo_of(hit.material);
+    const Vec3 albedo = albedo_at(hit);
 
     Vec3 direct = sun_term(w, p, n, rng, s);
     for (const SpotLight& light : s.spot_lights) direct = direct + spot_term(w, p, n, light);
@@ -210,14 +353,30 @@ Vec3 trace_path(const World& w, const Ray& ray, const RenderSettings& s, Rng& rn
     const Hit bounce = cast_ray(w, Ray{p, d}, kFar);
     Vec3 incoming;
     if (!bounce.hit) {
-        incoming = miss_radiance(p, d, s);
+        incoming = miss_radiance(p, d, s, false);
     } else if (length(bounce.normal) > 0.0f) {
         const Vec3 n2 = bounce.normal;
         const Vec3 p2 = p + d * bounce.t + n2 * kSelfOffset;
-        incoming = mul(albedo_of(bounce.material), sun_term(w, p2, n2, rng, s) + s.lighting.sky_average * 0.5f);
+        incoming = mul(albedo_at(bounce), sun_term(w, p2, n2, rng, s) + s.lighting.sky_average * 0.5f);
     }
 
-    return haze(mul(albedo, direct + incoming));
+    Vec3 color = mul(albedo, direct + incoming);
+
+    // Glossy coat: mix in a reflection, more of it at grazing angles (Schlick's Fresnel).
+    const Gloss g = gloss_of(hit.material);
+    if (g.f0 > 0.0f) {
+        const Vec3 ns = (hit.material == Water && n.y > 0.5f) ? water_normal(p) : n;
+        const float cosi = std::max(0.0f, dot(-ray.dir, ns));
+        const float F = g.f0 + (1.0f - g.f0) * std::pow(1.0f - cosi, 5.0f);
+        Vec3 r = ray.dir - ns * (2.0f * dot(ray.dir, ns));
+        if (g.roughness > 0.0f)
+            r = normalize(r + Vec3{rng.next() * 2.0f - 1.0f, rng.next() * 2.0f - 1.0f, rng.next() * 2.0f - 1.0f} * g.roughness);
+        if (dot(r, n) <= 0.0f) r = ray.dir - n * (2.0f * dot(ray.dir, n)); // keep it above the face
+        const Vec3 refl = reflected_radiance(w, p, r, s, rng);
+        color = color * (1.0f - F) + (g.metallic ? mul(refl, albedo) : refl) * F;
+    }
+
+    return haze(color);
 }
 
 // Filmic tone curve (Narkowicz' ACES fit), applied per channel.
@@ -238,11 +397,12 @@ Lighting lighting_for(TimeOfDay t) {
         case TimeOfDay::Day:
             // Late-afternoon sun about 38 degrees up, from the south-east. Blue sky.
             L.sun_dir = normalize(Vec3{0.45f, 0.62f, 0.35f});
-            L.sun_color = Vec3{3.2f, 2.8f, 2.2f};
+            // Strong sun against a dimmer sky gives contrast: bright lit faces, blue shade.
+            L.sun_color = Vec3{4.6f, 4.0f, 3.2f};
             L.sun_cone = 0.009f;
-            L.zenith = Vec3{0.20f, 0.40f, 0.85f};
-            L.horizon = Vec3{0.75f, 0.84f, 0.95f};
-            L.sky_average = Vec3{0.55f, 0.62f, 0.75f};
+            L.zenith = Vec3{0.14f, 0.32f, 0.78f};
+            L.horizon = Vec3{0.62f, 0.74f, 0.90f};
+            L.sky_average = Vec3{0.30f, 0.38f, 0.55f};
             break;
         case TimeOfDay::GoldenHour:
             // Summer afternoon, sun about 30 degrees up in the west-south-west.
@@ -316,13 +476,27 @@ void accumulate(const World& world, const Camera& cam, const RenderSettings& s, 
 }
 
 void resolve(const Accumulator& acc, const RenderSettings& s, std::vector<uint8_t>& rgb) {
-    const size_t count = size_t(acc.width) * size_t(acc.height);
-    rgb.resize(count * 3);
+    const int W = acc.width, H = acc.height;
+    rgb.resize(size_t(W) * size_t(H) * 3);
     const float inv = acc.samples > 0 ? 1.0f / float(acc.samples) : 0.0f;
-    for (size_t i = 0; i < count * 3; ++i) {
-        const float c = aces(acc.sum[i] * inv * s.exposure);
-        rgb[i] = to_byte(c);
-    }
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x) {
+            const size_t i = (size_t(y) * size_t(W) + size_t(x)) * 3;
+            Vec3 c{acc.sum[i], acc.sum[i + 1], acc.sum[i + 2]};
+            c = c * (inv * s.exposure);
+
+            // A little more colour: push channels away from the luminance.
+            const float lum = 0.2126f * c.x + 0.7152f * c.y + 0.0722f * c.z;
+            c = Vec3{lum, lum, lum} + (c - Vec3{lum, lum, lum}) * 1.12f;
+
+            // Gentle vignette, like a real lens: corners are slightly darker.
+            const float dx = (x + 0.5f) / float(W) - 0.5f, dy = (y + 0.5f) / float(H) - 0.5f;
+            c = c * (1.0f - 0.55f * (dx * dx + dy * dy));
+
+            rgb[i + 0] = to_byte(aces(std::max(0.0f, c.x)));
+            rgb[i + 1] = to_byte(aces(std::max(0.0f, c.y)));
+            rgb[i + 2] = to_byte(aces(std::max(0.0f, c.z)));
+        }
 }
 
 std::vector<uint8_t> render(const World& world, const Camera& camera, const RenderSettings& settings) {

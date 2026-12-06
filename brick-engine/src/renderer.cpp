@@ -14,7 +14,7 @@ namespace {
 constexpr float kPi = 3.14159265358979f;
 constexpr float kSelfOffset = 1e-3f; // 2.5 mm, avoids re-hitting the surface we start on
 constexpr float kFar = 1e30f;
-constexpr float kSunCone = 0.035f;   // angular radius of the sun in radians: controls shadow softness
+constexpr float kSunCone = 0.035f;   // angular radius of the sun: controls shadow softness
 
 // Lighting setup: late-afternoon sun from the south-east, blue sky, warm sunlight.
 const Vec3 kSunDir = normalize(Vec3{0.45f, 0.62f, 0.35f}); // towards the sun, about 38 degrees up
@@ -22,6 +22,12 @@ const Vec3 kSunColor{3.2f, 2.8f, 2.2f};                    // sun irradiance (wa
 const Vec3 kZenith{0.20f, 0.40f, 0.85f};
 const Vec3 kHorizon{0.75f, 0.84f, 0.95f};
 const Vec3 kSkyAverage{0.55f, 0.62f, 0.75f};               // rough average sky radiance
+const Vec3 kHeadlightColor{1.0f, 0.95f, 0.75f};
+
+// Terrain beyond the farm. The farm footprint is 384 x 384 centred at (192, 192).
+constexpr float kFarmCentre = 192.0f;
+constexpr float kFlatUntil = 300.0f;   // distance from the centre where hills start to rise
+constexpr float kHillsFull = 480.0f;   // distance where hills reach full height
 
 Vec3 albedo_of(uint8_t m) {
     switch (m) {
@@ -31,7 +37,7 @@ Vec3 albedo_of(uint8_t m) {
         case Stone:        return {0.42f, 0.41f, 0.43f};
         case Water:        return {0.05f, 0.22f, 0.36f};
         case Wood:         return {0.40f, 0.26f, 0.13f};
-        case Leaves:       return {0.10f, 0.34f, 0.08f};
+        case Leaves:       return {0.12f, 0.36f, 0.09f};
         case BarnRed:      return {0.48f, 0.10f, 0.08f};
         case Roof:         return {0.22f, 0.20f, 0.21f};
         case Plank:        return {0.82f, 0.82f, 0.78f};
@@ -47,6 +53,8 @@ Vec3 albedo_of(uint8_t m) {
         case Rim:          return {0.85f, 0.62f, 0.08f};
         case Headlight:    return {1.00f, 0.95f, 0.70f};
         case Brick:        return {0.55f, 0.22f, 0.15f};
+        case TallGrass:    return {0.30f, 0.56f, 0.16f};
+        case PineLeaves:   return {0.05f, 0.20f, 0.10f};
         default:           return {1.00f, 0.00f, 1.00f}; // magenta = unknown material
     }
 }
@@ -98,53 +106,124 @@ Vec3 sun_direction_sample(Rng& rng) {
 }
 
 // Sky radiance seen in direction d: gradient, bright sun disc and a soft glow around it.
-Vec3 sky(Vec3 d) {
+Vec3 sky(Vec3 d, const RenderSettings& s) {
     const float up = std::clamp(d.y, 0.0f, 1.0f);
     Vec3 c = kHorizon * (1.0f - std::sqrt(up)) + kZenith * std::sqrt(up);
-    const float s = std::max(0.0f, dot(d, kSunDir));
-    c = c + kSunColor * (std::pow(s, 2000.0f) * 40.0f) + Vec3{1.0f, 0.9f, 0.7f} * (std::pow(s, 12.0f) * 0.25f);
-    return c;
+    const float sd = std::max(0.0f, dot(d, kSunDir));
+    c = c + kSunColor * (std::pow(sd, 2000.0f) * 40.0f * s.sun_scale) +
+        Vec3{1.0f, 0.9f, 0.7f} * (std::pow(sd, 12.0f) * 0.25f * s.sun_scale);
+    return c * s.sky_scale;
+}
+
+float smoothstep(float a, float b, float x) {
+    const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+// Height of the terrain beyond the farm. Flat (height 1, the top of the ground layer)
+// near the farm, rising into hills further away.
+float terrain_height(float x, float z) {
+    const float dx = x - kFarmCentre, dz = z - kFarmCentre;
+    const float r = std::sqrt(dx * dx + dz * dz);
+    const float w = smoothstep(kFlatUntil, kHillsFull, r);
+    if (w <= 0.0f) return 1.0f;
+    const float h = 0.5f + 0.5f * std::sin(x * 0.0061f + 1.3f) * std::cos(z * 0.0047f - 0.4f)
+                  + 0.25f * std::sin(x * 0.017f + z * 0.011f);
+    return 1.0f + 170.0f * w * std::max(0.0f, h - 0.1f);
+}
+
+// Sphere-traces the heightfield. Returns the first distance where the ray is below it.
+bool terrain_hit(Vec3 o, Vec3 d, float max_t, float& t_out) {
+    float t = 0.0f;
+    for (int i = 0; i < 300 && t < max_t; ++i) {
+        const Vec3 p = o + d * t;
+        const float dy = p.y - terrain_height(p.x, p.z);
+        if (dy < 0.05f) {
+            t_out = t;
+            return true;
+        }
+        t += std::max(dy * 0.3f, 0.5f);
+    }
+    return false;
+}
+
+// Radiance of a ray that did not hit any brick: terrain on the horizon, otherwise the sky.
+Vec3 miss_radiance(Vec3 origin, Vec3 dir, const RenderSettings& s) {
+    float t = 0.0f;
+    if (!terrain_hit(origin, dir, 6000.0f, t)) return sky(dir, s);
+
+    const Vec3 p = origin + dir * t;
+    const float e = 1.0f;
+    const float dhdx = (terrain_height(p.x + e, p.z) - terrain_height(p.x - e, p.z)) / (2.0f * e);
+    const float dhdz = (terrain_height(p.x, p.z + e) - terrain_height(p.x, p.z - e)) / (2.0f * e);
+    const Vec3 n = normalize(Vec3{-dhdx, 1.0f, -dhdz});
+    const float h = terrain_height(p.x, p.z);
+    const Vec3 albedo = h > 60.0f ? Vec3{0.07f, 0.17f, 0.08f} : Vec3{0.18f, 0.34f, 0.12f}; // forest or meadow
+
+    const float ndl = std::max(0.0f, dot(n, kSunDir));
+    const Vec3 lit = kSunColor * (ndl * s.sun_scale / kPi) + kSkyAverage * (0.5f * s.sky_scale);
+    const float fog = 1.0f - std::exp(-s.fog_density * t);
+    return mul(albedo, lit) * (1.0f - fog) + kHorizon * s.sky_scale * fog;
 }
 
 // Direct sun on a diffuse surface (Lambert with 1/pi), with one soft-shadow ray.
-Vec3 sun_term(const World& w, Vec3 p, Vec3 n, Rng& rng) {
+Vec3 sun_term(const World& w, Vec3 p, Vec3 n, Rng& rng, const RenderSettings& s) {
     const Vec3 l = sun_direction_sample(rng);
     const float ndl = dot(n, l);
     if (ndl <= 0.0f) return {};
     if (cast_ray(w, Ray{p, l}, kFar).hit) return {};
-    return kSunColor * (ndl / kPi);
+    return kSunColor * (ndl * s.sun_scale / kPi);
 }
 
-// One light path: camera ray, direct sun, and one diffuse bounce.
-// The bounce ray either sees the sky or hits a surface that is lit by the sun.
+// Light from a spot light (headlight) with inverse-square falloff and a shadow ray.
+Vec3 spot_term(const World& w, Vec3 p, Vec3 n, const SpotLight& light) {
+    const Vec3 to = light.position - p;
+    const float dist2 = dot(to, to);
+    const float dist = std::sqrt(dist2);
+    if (dist < 1e-4f) return {};
+    const Vec3 dir = to * (1.0f / dist);          // from the surface towards the light
+    const float ndl = dot(n, dir);
+    if (ndl <= 0.0f) return {};
+    const float cosang = dot(-dir, light.direction);
+    if (cosang < light.cos_cone) return {};
+    const float cone = std::clamp((cosang - light.cos_cone) / 0.08f, 0.0f, 1.0f);
+    if (cast_ray(w, Ray{p, dir}, dist - 0.5f).hit) return {};
+    return light.intensity * (ndl * cone / ((dist2 + 1.0f) * kPi));
+}
+
+// One light path: camera ray, direct light (sun and headlights) and one diffuse bounce.
+// The bounce ray sees the sky or terrain, or hits a surface lit by the sun.
 // Over many samples this gives soft shadows, colour bleeding and sky light.
 Vec3 trace_path(const World& w, const Ray& ray, const RenderSettings& s, Rng& rng) {
     const Hit hit = cast_ray(w, ray, kFar);
-    if (!hit.hit) return sky(ray.dir);
+    if (!hit.hit) return miss_radiance(ray.origin, ray.dir, s);
     if (length(hit.normal) == 0.0f) return {}; // started inside a brick
+
+    const float fog = 1.0f - std::exp(-s.fog_density * hit.t);
+    const auto haze = [&](Vec3 c) { return c * (1.0f - fog) + kHorizon * s.sky_scale * fog; };
+
+    if (hit.material == Headlight && s.headlight_emission > 0.0f)
+        return haze(kHeadlightColor * s.headlight_emission);
 
     const Vec3 n = hit.normal;
     const Vec3 p = ray.origin + ray.dir * hit.t + n * kSelfOffset;
     const Vec3 albedo = albedo_of(hit.material);
 
-    const Vec3 direct = sun_term(w, p, n, rng);
+    Vec3 direct = sun_term(w, p, n, rng, s);
+    for (const SpotLight& light : s.spot_lights) direct = direct + spot_term(w, p, n, light);
 
     const Vec3 d = cosine_hemisphere(n, rng);
     const Hit bounce = cast_ray(w, Ray{p, d}, kFar);
     Vec3 incoming;
     if (!bounce.hit) {
-        incoming = sky(d);
+        incoming = miss_radiance(p, d, s);
     } else if (length(bounce.normal) > 0.0f) {
         const Vec3 n2 = bounce.normal;
         const Vec3 p2 = p + d * bounce.t + n2 * kSelfOffset;
-        incoming = mul(albedo_of(bounce.material), sun_term(w, p2, n2, rng) + kSkyAverage * 0.5f);
+        incoming = mul(albedo_of(bounce.material), sun_term(w, p2, n2, rng, s) + kSkyAverage * (0.5f * s.sky_scale));
     }
 
-    const Vec3 lit = mul(albedo, direct + incoming);
-
-    // Atmospheric haze: distant surfaces fade towards the horizon colour.
-    const float fog = 1.0f - std::exp(-s.fog_density * hit.t);
-    return lit * (1.0f - fog) + kHorizon * fog;
+    return haze(mul(albedo, direct + incoming));
 }
 
 // Filmic tone curve (Narkowicz' ACES fit), applied per channel.

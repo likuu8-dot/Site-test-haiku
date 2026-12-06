@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "renderer.h"
 #include "vec3.h"
 #include "world.h"
 
@@ -43,6 +44,7 @@ struct Pose {
 struct Tractor {
     Pose pose;
     float speed = 0.0f; // bricks per second, negative = reverse
+    float roll = 0.0f;  // distance rolled in bricks, drives the wheel spin
 };
 
 struct TractorControls {
@@ -51,14 +53,24 @@ struct TractorControls {
     bool brake = false;
 };
 
-VoxelModel make_tractor();
+// Body and wheels are separate voxel models: the wheels spin around their axle.
+struct TractorModel {
+    VoxelModel body;
+    VoxelModel rear_wheel;
+    VoxelModel front_wheel;
+};
 
-// Writes the model into the world (use it on a copy of the static world).
-void stamp_model(World& world, const VoxelModel& model, const Pose& pose);
+TractorModel make_tractor_model();
 
-// True if any model voxel would overlap a non-empty world cell.
-bool model_collides(const World& world, const VoxelModel& model, const Pose& pose);
+// Writes the body and the wheels into the world (use it on a copy of the static world).
+void stamp_tractor(World& world, const TractorModel& model, const Tractor& tractor);
 
-// Advances the tractor by dt seconds. Returns true if its pose changed.
-bool step_tractor(Tractor& tractor, const World& world, const VoxelModel& model,
+// True if any voxel of the tractor would overlap a solid world cell.
+bool tractor_collides(const World& world, const TractorModel& model, const Pose& pose);
+
+// Advances the tractor by dt seconds. Returns true if its pose or wheels changed.
+bool step_tractor(Tractor& tractor, const World& world, const TractorModel& model,
                   const TractorControls& controls, float dt);
+
+// Two headlights at the front of the tractor, pointing forward and slightly down.
+std::vector<SpotLight> headlights(const Pose& pose);

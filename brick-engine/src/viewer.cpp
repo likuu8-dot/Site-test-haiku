@@ -5,8 +5,9 @@
 //                    mouse orbits the camera around the tractor.
 //   Fly              W/A/S/D move relative to the view, Space/Shift up and down,
 //                    mouse looks around.
-// Both modes:  Ctrl = faster in fly mode, Esc = release/capture mouse, Q = quit.
-// The image refines while the camera and the tractor stay still.
+// Both modes:  L = headlights, N = dusk / day, Ctrl = faster in fly mode,
+//              Esc = release/capture mouse, Q = quit.
+// The image refines while the camera and the scene stay still.
 
 #include <SDL.h>
 
@@ -18,6 +19,7 @@
 #include <vector>
 
 #include "farm.h"
+#include "raycast.h"
 #include "renderer.h"
 #include "tractor.h"
 #include "world.h"
@@ -59,14 +61,26 @@ void look_at(FlyCamera& cam, Vec3 target) {
     cam.pitch = std::atan2(d.y, horiz);
 }
 
+// Moves the camera in front of the first solid brick between the target and the camera,
+// so trees and buildings do not block the view or put the camera inside a crown.
+Vec3 pull_in(const World& world, Vec3 target, Vec3 position) {
+    const Vec3 d = position - target;
+    const float len = length(d);
+    if (len <= 0.0f) return position;
+    const Vec3 dir = d * (1.0f / len);
+    const Hit h = cast_ray(world, Ray{target, dir}, len);
+    if (!h.hit) return position;
+    return target + dir * std::max(2.0f, h.t - 3.0f);
+}
+
 // Third-person camera behind the tractor. orbit rotates it around the vehicle.
-Camera follow_camera(const Tractor& t, float orbit) {
+Camera follow_camera(const World& world, const Tractor& t, float orbit) {
     const float a = t.pose.yaw + orbit;
     const Vec3 target{t.pose.x, 16.0f, t.pose.z};
     const Vec3 behind{-std::sin(a), 0.0f, -std::cos(a)};
     Camera c;
     c.target = target;
-    c.position = target + behind * 130.0f + Vec3{0.0f, 55.0f, 0.0f};
+    c.position = pull_in(world, target, target + behind * 130.0f + Vec3{0.0f, 55.0f, 0.0f});
     c.fov_deg = 50.0f;
     return c;
 }
@@ -122,14 +136,17 @@ int main(int argc, char** argv) {
 
     // Scene: the static farm, plus a copy with the tractor stamped in.
     const World base = make_farm_world();
-    const VoxelModel tractor_model = make_tractor();
+    const TractorModel tractor_model = make_tractor_model();
     Tractor tractor;
     tractor.pose = Pose{170.0f, 230.0f, 0.0f};
     World draw = base;
-    stamp_model(draw, tractor_model, tractor.pose);
+    stamp_tractor(draw, tractor_model, tractor);
 
     enum class Mode { Drive, Fly };
     Mode mode = Mode::Drive;
+    bool headlights_on = false;
+    bool dusk = false;
+    bool lighting_changed = false;
     float orbit = 0.0f;
     FlyCamera fly;
     look_at(fly, Vec3{170.0f, 10.0f, 230.0f});
@@ -180,6 +197,14 @@ int main(int argc, char** argv) {
                             case SDLK_TAB:
                                 mode = mode == Mode::Drive ? Mode::Fly : Mode::Drive;
                                 break;
+                            case SDLK_l:
+                                headlights_on = !headlights_on;
+                                lighting_changed = true;
+                                break;
+                            case SDLK_n:
+                                dusk = !dusk;
+                                lighting_changed = true;
+                                break;
                             default:
                                 break;
                         }
@@ -212,7 +237,8 @@ int main(int argc, char** argv) {
         last_tick = now;
 
         const Uint8* keys = SDL_GetKeyboardState(nullptr);
-        bool world_changed = false;
+        bool world_changed = lighting_changed;
+        lighting_changed = false;
         Camera cam;
 
         if (mode == Mode::Drive) {
@@ -223,10 +249,10 @@ int main(int argc, char** argv) {
 
             if (step_tractor(tractor, base, tractor_model, controls, dt)) {
                 draw = base;
-                stamp_model(draw, tractor_model, tractor.pose);
+                stamp_tractor(draw, tractor_model, tractor);
                 world_changed = true;
             }
-            cam = follow_camera(tractor, orbit);
+            cam = follow_camera(base, tractor, orbit);
         } else {
             const Vec3 fwd = fly.flat_forward();
             const Vec3 rgt = fly.right();
@@ -245,9 +271,15 @@ int main(int argc, char** argv) {
             cam = fly.to_camera(kFovDeg);
         }
 
+        // Lights and time of day. Headlights follow the tractor, so they are set every frame.
+        settings.sun_scale = dusk ? 0.10f : 1.0f;
+        settings.sky_scale = dusk ? 0.22f : 1.0f;
+        settings.headlight_emission = headlights_on ? 6.0f : 0.0f;
+        settings.spot_lights = headlights_on ? headlights(tractor.pose) : std::vector<SpotLight>{};
+
         // Any change to the camera or the scene restarts the progressive refinement.
         const bool cam_changed = !have_last || !same_camera(cam, last_cam);
-        if (world_changed || cam_changed) {
+        if (world_changed || cam_changed || headlights_on) {
             acc.clear();
             last_cam = cam;
             have_last = true;
@@ -273,10 +305,11 @@ int main(int argc, char** argv) {
         title_timer += dt;
         if (title_timer >= 0.5) {
             const double avg_ms = samples_since_title > 0 ? sample_ms_acc / samples_since_title : 0.0;
-            char title[200];
+            char title[220];
             std::snprintf(title, sizeof(title),
-                          "Brick Farm [%s] sample %d/%d, %.0f ms/sample | Tab mode, WASD, mouse, Esc, Q",
-                          mode == Mode::Drive ? "drive" : "fly", acc.samples, kMaxSamples, avg_ms);
+                          "Brick Farm [%s%s%s] sample %d/%d, %.0f ms | Tab mode, L lights, N dusk, WASD, Esc, Q",
+                          mode == Mode::Drive ? "drive" : "fly", headlights_on ? ", lights" : "",
+                          dusk ? ", dusk" : "", acc.samples, kMaxSamples, avg_ms);
             SDL_SetWindowTitle(window, title);
             title_timer = 0.0;
             sample_ms_acc = 0.0;

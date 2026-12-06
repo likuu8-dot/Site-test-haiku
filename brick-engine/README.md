@@ -7,6 +7,9 @@ Un motor voxel scris în C++20, fără motor extern, pentru o fermă cozy făcut
 - Imaginea se curăță în timp când camera și tractorul stau pe loc.
 - Randare multithread pe rânduri de pixeli.
 - Ieșire PPM (P6), sau fereastră SDL2 interactivă.
+- Orizont: relief îndepărtat, cu dealuri și ceață, dincolo de fermă.
+- Vegetație: copaci de foioase, pini și mesteacăni, arbuști, iarbă înaltă, stuf, pietre.
+- Tractor: roțile se rotesc în funcție de distanța parcursă, iar farurile se aprind cu L.
 
 Singura dependență opțională este SDL2, pentru viewer.
 
@@ -19,7 +22,7 @@ Singura dependență opțională este SDL2, pentru viewer.
 | `src/raycast.h/.cpp` | Traversarea DDA: prima cărămidă lovită de o rază |
 | `src/renderer.h/.cpp` | Cameră, lumină progresivă, umbre, bounce indirect, ceață, threads, PPM |
 | `src/farm.h/.cpp` | Scena fermei: casă, hambar, siloz, pomi, câmp, iaz, gard, flori |
-| `src/tractor.h/.cpp` | Modelul voxel al tractorului, fizica lui și coliziunea cu lumea |
+| `src/tractor.h/.cpp` | Tractorul: corp și roți ca piese separate, fizica, coliziunea, faruri |
 | `src/main.cpp` | Randare într-un fișier PPM |
 | `src/viewer.cpp` | Viewer interactiv SDL2 |
 
@@ -58,7 +61,7 @@ Modul implicit este **Drive**. Tab comută între Drive și Fly.
 | Ctrl (ținut) | | mișcare de 3 ori mai rapidă |
 | Mouse | orbitează camera în jurul tractorului | privește în jur |
 
-Global: **Esc** eliberează / recaptează mouse-ul, **Q** iese.
+Global: **L** aprinde / stinge farurile, **N** trece între zi și amurg, **Esc** eliberează / recaptează mouse-ul, **Q** iese.
 
 Tractorul se oprește la garduri și la alte obiecte solide. Florile sunt călcate, nu opresc tractorul.
 
@@ -68,6 +71,8 @@ Al treilea argument este un număr de cadre după care se închide, pentru teste
 
 - Fermă: `make_farm_world()` în `src/farm.cpp`.
 - Tractor: `make_tractor()` în `src/tractor.cpp`, iar punctul de start este `Pose{170, 230, 0}` în `src/viewer.cpp`.
+- Vegetația și copacii: funcțiile `oak`, `pine`, `birch` și zonele rezervate în `src/farm.cpp`.
+- Orizontul: `terrain_height()` în `src/renderer.cpp`.
 - Lumină: `kSunDir`, `kSunColor`, `kSunCone` (umbre moi) și `kZenith`/`kHorizon` în `src/renderer.cpp`.
 - Ceață: `fog_density` în `RenderSettings`.
 - Culori: `albedo_of()` în `src/renderer.cpp`.

@@ -31,6 +31,8 @@ enum : uint8_t {
     Rim,         // yellow wheel rims
     Headlight,
     Brick,
+    TallGrass,
+    PineLeaves,
     MaterialCount,
 };
 

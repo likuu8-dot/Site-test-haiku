@@ -13,13 +13,25 @@ struct Camera {
     float fov_deg = 45.0f; // vertical field of view
 };
 
+// Spot light with a cone, used for headlights. Intensity is in radiance units at 1 brick.
+struct SpotLight {
+    Vec3 position;
+    Vec3 direction;                          // unit vector the light points to
+    Vec3 intensity{900.0f, 800.0f, 600.0f};
+    float cos_cone = 0.7f;                   // cosine of the cone half-angle
+};
+
 struct RenderSettings {
     int width = 800;
     int height = 600;
-    int spp = 64;             // samples per pixel used by render()
-    int threads = 0;          // 0 = hardware concurrency
-    float fog_density = 0.002f; // per brick, higher = thicker haze
+    int spp = 64;               // samples per pixel used by render()
+    int threads = 0;            // 0 = hardware concurrency
+    float fog_density = 0.0007f; // per brick, higher = thicker haze
     float exposure = 1.0f;
+    float sun_scale = 1.0f;     // 1 = day, small values = dusk
+    float sky_scale = 1.0f;
+    float headlight_emission = 0.0f; // glow of the Headlight voxels, 0 = off
+    std::vector<SpotLight> spot_lights;
 };
 
 // Running sum of samples, so a still image can keep refining over several frames.
@@ -42,7 +54,7 @@ struct Accumulator {
 };
 
 // Adds spp samples per pixel to the accumulator. Each sample uses one primary ray,
-// soft sun shadows, and one diffuse bounce (sky or nearby surfaces).
+// soft sun shadows, spot lights, and one diffuse bounce (sky, terrain or nearby surfaces).
 void accumulate(const World& world, const Camera& camera, const RenderSettings& settings,
                 Accumulator& acc, int spp);
 

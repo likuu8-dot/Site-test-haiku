@@ -25,8 +25,10 @@ int main(int argc, char** argv) {
 
     // Static farm plus the tractor stamped into a copy.
     World scene = make_farm_world();
-    const VoxelModel tractor_model = make_tractor();
-    stamp_model(scene, tractor_model, Pose{170.0f, 230.0f, 0.0f});
+    const TractorModel tractor_model = make_tractor_model();
+    Tractor tractor;
+    tractor.pose = Pose{170.0f, 230.0f, 0.0f};
+    stamp_tractor(scene, tractor_model, tractor);
 
     Camera camera;
     camera.position = {300.0f, 70.0f, 40.0f};

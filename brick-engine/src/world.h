@@ -1,0 +1,40 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+// One brick is a 2.5 cm cube. World coordinates are in brick units.
+inline constexpr float kBrickCm = 2.5f;
+
+enum : uint8_t {
+    Empty = 0,
+    Grass,
+    Brick,
+    Stone,
+    Wood,
+    Sand,
+};
+
+// Dense 3D grid of bricks. Each cell stores a material id (0 = empty).
+// Layout: x is the fastest axis, then z, then y. y is "up".
+class World {
+public:
+    World(int nx, int ny, int nz);
+
+    int nx() const { return nx_; }
+    int ny() const { return ny_; }
+    int nz() const { return nz_; }
+
+    bool inside(int x, int y, int z) const;
+    uint8_t get(int x, int y, int z) const;          // Empty outside the grid
+    void set(int x, int y, int z, uint8_t material); // ignored outside the grid
+    void fill_box(int x0, int y0, int z0, int x1, int y1, int z1, uint8_t material); // inclusive
+
+private:
+    int nx_, ny_, nz_;
+    std::vector<uint8_t> cells_;
+};
+
+// A small test scene: floor, pillars, a wall, a pyramid and a few loose bricks.
+World make_demo_world();

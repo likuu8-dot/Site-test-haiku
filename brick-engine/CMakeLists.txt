@@ -22,6 +22,10 @@ set(BRICK_CORE
   src/wheat.cpp
   src/micromodel.cpp
   src/house.cpp
+  src/corn.cpp
+  src/meadow.cpp
+  src/silo.cpp
+  src/combine.cpp
 )
 
 function(brick_warnings target)

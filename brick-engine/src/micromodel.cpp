@@ -23,6 +23,23 @@ void MicroModel::bake() {
     blocks_.clear();
     const float step = 1.0f / float(kRes);
 
+    // Shapes sorted into cells of 8 x 8 x 8 bricks, so each brick only looks at the shapes near it.
+    constexpr int kCell = 8;
+    const int cx = (nx_ + kCell - 1) / kCell, cy = (ny_ + kCell - 1) / kCell, cz = (nz_ + kCell - 1) / kCell;
+    std::vector<std::vector<int>> cells(size_t(cx) * size_t(cy) * size_t(cz));
+    const auto cell_of = [&](float v, float lo, int n) {
+        return std::clamp(int(std::floor((v - lo) / float(kCell))), 0, n - 1);
+    };
+    for (size_t i = 0; i < shapes_.size(); ++i) {
+        const Shape& s = shapes_[i];
+        if (s.hi.x < lo_.x || s.hi.y < lo_.y || s.hi.z < lo_.z || s.lo.x > hi_.x || s.lo.y > hi_.y || s.lo.z > hi_.z)
+            continue;
+        for (int y = cell_of(s.lo.y, lo_.y, cy); y <= cell_of(s.hi.y, lo_.y, cy); ++y)
+            for (int z = cell_of(s.lo.z, lo_.z, cz); z <= cell_of(s.hi.z, lo_.z, cz); ++z)
+                for (int x = cell_of(s.lo.x, lo_.x, cx); x <= cell_of(s.hi.x, lo_.x, cx); ++x)
+                    cells[(size_t(y) * size_t(cz) + size_t(z)) * size_t(cx) + size_t(x)].push_back(int(i));
+    }
+
     // Each layer of bricks is baked by one thread into its own list, then the lists are joined.
     std::vector<std::vector<std::pair<int, Block>>> layers(static_cast<size_t>(ny_));
     const unsigned threads = std::max(1u, std::thread::hardware_concurrency());
@@ -36,10 +53,14 @@ void MicroModel::bake() {
                         const Vec3 b0 = lo_ + Vec3{float(bx), float(by), float(bz)};
                         const Vec3 b1 = b0 + Vec3{1.0f, 1.0f, 1.0f};
                         near.clear();
-                        for (const Shape& s : shapes_)
+                        const auto& cand = cells[(size_t(by / kCell) * size_t(cz) + size_t(bz / kCell)) * size_t(cx) +
+                                                 size_t(bx / kCell)];
+                        for (const int i : cand) {
+                            const Shape& s = shapes_[size_t(i)];
                             if (s.lo.x <= b1.x && s.hi.x >= b0.x && s.lo.y <= b1.y && s.hi.y >= b0.y &&
                                 s.lo.z <= b1.z && s.hi.z >= b0.z)
                                 near.push_back(&s);
+                        }
                         if (near.empty()) continue;
 
                         Block block(size_t(kRes * kRes * kRes), 0);

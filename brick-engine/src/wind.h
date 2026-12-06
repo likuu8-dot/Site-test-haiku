@@ -33,11 +33,21 @@ struct WindModel {
     World bare;          // the world without the moving foliage
     std::vector<Voxel> voxels;
     std::vector<Anchor> anchors;
+    // Cells holding moved foliage in the drawn world, cleared at the next apply_wind.
+    struct Cell {
+        int16_t x, y, z;
+    };
+    std::vector<Cell> written;
 };
 
 // Splits the world into static parts and moving foliage. Run once at start-up.
 WindModel make_wind_model(const World& world);
 
-// Writes bare + foliage blown by the wind at the given time into out.
+// Moves the foliage in out (a copy of the world the model was made from, as left by the last
+// apply_wind) to where the wind blows it at the given time. Only the foliage cells are touched,
+// so the rest of the world is not copied every frame.
 // strength 0 puts every voxel back where it was, 1 is a fresh breeze.
-void apply_wind(World& out, const WindModel& model, float time, float strength);
+void apply_wind(World& out, WindModel& model, float time, float strength);
+
+// Call after out was set again to a fresh copy of the world the model was made from.
+void reset_wind(WindModel& model);

@@ -1,45 +1,34 @@
 # Brick Farm
 
-Un motor voxel scris în C++20, fără motor extern, pentru o fermă cozy făcută din cărămizi de 2.5 cm. Include un tractor manevrabil cu W/A/S/D.
+Un motor voxel scris în C++20, fără motor extern, pentru o fermă la **mărime reală**: o cărămidă are 12,5 cm (8 cărămizi = 1 m), iar lumea are 128 m × 16 m × 128 m. Toate obiectele au proporțiile lor reale: omul din cabină, tractorul, combina, casa și silozurile.
 
-- Un rază per pixel prin grilă (traversare DDA, Amanatides & Woo).
-- Iluminare progresivă: umbre moi de la soare, un bounce de lumină indirectă (culori care se reflectă și cer care luminează), ceață, tone mapping ACES.
-- Imaginea se curăță în timp când camera și tractorul stau pe loc.
-- Randare multithread pe rânduri de pixeli.
-- Ieșire PPM (P6), sau fereastră SDL2 interactivă.
-- Orizont: relief îndepărtat, cu dealuri și ceață, dincolo de fermă.
-- Vegetație: copaci de foioase, pini și mesteacăni, arbuști, iarbă înaltă, stuf, pietre.
-- Tractor: un tractor mare și modern în stilul unui Fendt 700 Vario, la aproximativ 1:3,5, construit din voxeli de 3 mm. Are verde închis pe caroserie, șasiu gri-negru și jante roșii. Are capotă îngustă cu grile și faruri, cabină de sticlă cu stâlpi negri și lumini de lucru pe acoperiș, aripi mari cu stopuri, eșapament vertical, oglinzi, trepte, greutate în față și sistem de prindere în trei puncte. Anvelopele au crampoane în V. Roțile se rotesc lin în funcție de distanța parcursă, iar farurile se aprind cu L.
-- Grâu din voxeli mai mici: în lanul de grâu fiecare cărămidă are o grilă de 8×8×8 voxeli de 3 mm. Plantele au mărimi reale (pe baza datelor despre grâul comun): rânduri la 12,5 cm, aproximativ 430 de spice pe m², tulpini de 3 mm, înalte de 75–90 cm, spice de 8,5–10 cm cu circa 19 spiculețe, ariste de aproximativ 6 cm și câte două frunze uscate. Spicele copte se apleacă puțin, iar unele zone ale lanului sunt încă ușor verzi.
-- Vânt: coroanele copacilor, tufișurile, iarba înaltă, stuful și grâul se apleacă și se leagănă, iar rafalele trec ca niște valuri peste fermă (iarba se luminează când trece rafala).
-- Casă-hambar (barn house) după **Black Barn** de Studio Bark (Suffolk, Anglia), la scara 1:5, din voxeli de 3 mm. Casa are 8 × 20 m și două niveluri. Parterul are pereți de silex cu mortar de var, iar etajul e placat cu cedru carbonizat (shou sugi ban). Acoperișul e negru, din tablă fălțuită, cu patru ferestre de acoperiș, iar frontonul dinspre sud e complet vitrat. Se vede prin toate geamurile în casă: sticla lasă să treacă lumina soarelui și razele camerei, cu o reflexie slabă.
-  - Parter: hol cu scară de stejar și balustradă de sticlă, două dormitoare, baie (cadă, lavoar, oglindă, WC), debara și dormitorul mare cu pat king-size, dulap și fotoliu.
-  - Etaj open-space sub ferme de lemn în foarfecă: bucătărie cu corpuri verde-închis, blat alb, chiuvetă, plită și insulă cu trei scaune înalte, masă de stejar cu opt scaune, sufragerie cu canapea în L, sobă pe lemne cu foc aprins, măsuță, fotoliu, bibliotecă plină de cărți, plantă mare.
-  - Covoare cu romburi și lămpi (pendule, veioze, lampadar) care chiar luminează camerele: sunt lumini punctuale, cu umbre. Tasta **H** le aprinde / stinge.
-- Realism: fiecare cărămidă are o nuanță ușor diferită (pete de iarbă uscată și verde, frunze diferite de la un copac la altul, scânduri la hambar, spice aurii la grâu), nori procedurali, reflexii (apa are valuri mici, metalul, geamurile și vopseaua tractorului lucesc mai tare la unghiuri mici), dealuri cu pădure și pajiști.
+Poți conduce o **combină de porumb**: pornești hederul, culegi porumbul din lan, se umple buncărul, apoi duci combina la siloz și descarci boabele în groapa elevatorului. Poți conduce și un tractor.
+
+- O rază per pixel prin grilă (traversare DDA, Amanatides & Woo), care sare peste blocurile goale de 8×8×8 cărămizi.
+- Iluminare progresivă: umbre moi de la soare, un bounce de lumină indirectă, ceață, tone mapping ACES. Imaginea se curăță în timp cât camera și scena stau pe loc.
+- Randare multithread. Ieșire PPM (P6) sau fereastră SDL2 interactivă.
+- Voxeli mici: obiectele detaliate sunt făcute din micro-voxeli (8×8×8 într-o cărămidă sau mai fini), nu din cărămizi întregi.
+
+## Ce e în lume
+
+- **Combina** (`src/combine.cpp`): o combină mare și modernă de porumb, clasa de ~470 CP și buncăr de 14,1 m³, cu heder de porumb pe 8 rânduri la 76 cm (6,1 m lățime). E construită din micro-voxeli de 7,8 mm, la mărime reală:
+  - roți motrice de 2,05 m, roți de direcție spate de 1,63 m, ampatament de 3,9 m, 9 m lungime fără heder, acoperișul cabinei la 4,1 m;
+  - caroserie verde cu panouri și dungă galbenă, jante galbene, anvelope cu crampoane în V;
+  - cabină de sticlă cu stâlpi negri, scaun, volan, consolă cu ecran și **un șofer** (de aici se vede scara: omul e cât un om);
+  - lumini de lucru pe acoperiș, girofar, oglinzi, platformă cu balustradă și scară până la sol;
+  - camera de alimentare înclinată, hederul cu 9 vârfuri ascuțite, punțile rândurilor cu fante, valțuri de tulpini, lanțuri de adunare și melcul transversal care se rotește când combina e pornită;
+  - buncăr cu extensii rabatate, iar boabele din el urcă pe măsură ce se umple;
+  - melcul de descărcare pivotează spre stânga, iar din burlan curge un jet de boabe;
+  - motor cu grile, sită rotativă pe stânga, eșapament, tocător de paie și stopuri.
+- **Lanul de porumb** (`src/corn.cpp`): 56 m × 64 m, rânduri la 75 cm, plante de 2,3–2,7 m cu 8–10 frunze, știuleți în pănuși și spic în vârf. Unde trece combina rămân miriștea (cotoare de 20–35 cm) și resturi de plante.
+- **Silozurile** (`src/silo.cpp`): două silozuri de oțel ondulat de 9,1 m diametru (stil fermă americană, aproximativ 640 m³ fiecare), cu inele, acoperiș la 30° cu nervuri, guler și capac de umplere, ventilatoare, rigidizări verticale, scară cu cușcă, trepte pe acoperiș, ușă de inspecție și ventilator de aerare. Între ele stă un elevator cu cupe de 20 m, cu groapă de descărcare (grătar într-o platformă de beton), conducte până în vârful silozurilor și cabluri de ancorare.
+- **Tractorul** (`src/tractor.cpp`): un tractor mare și modern în stilul unui Fendt 700 Vario, verde, cu jante roșii și cabină de sticlă.
+- **Casa-hambar** (`src/house.cpp`) după **Black Barn** de Studio Bark: parter din silex și etaj placat cu cedru carbonizat, acoperiș negru, frontonul vitrat, interior mobilat cu lămpi care chiar luminează.
+- Lanul de grâu, din micro-voxeli, cu plante mișcate de vânt.
+- Pajiște cu iarbă înaltă și flori, copaci de foioase, pini, mesteceni, iaz, hambar, pășune cu gard, baloți de fân, drumuri de pietriș.
+- Vânt: coroanele, iarba și grâul se leagănă, iar rafalele trec ca niște valuri.
 
 Singura dependență opțională este SDL2, pentru viewer.
-
-## Structură
-
-| Fișier | Rol |
-|---|---|
-| `src/vec3.h` | Vector 3D minimal |
-| `src/world.h/.cpp` | Grila de cărămizi (un `uint8_t` per celulă = material) |
-| `src/raycast.h/.cpp` | Traversarea DDA: prima cărămidă lovită de o rază |
-| `src/renderer.h/.cpp` | Cameră, lumină progresivă, umbre, bounce indirect, ceață, threads, PPM |
-| `src/farm.h/.cpp` | Scena fermei: hambar, siloz, pomi, câmp, iaz, gard, flori |
-| `src/micromodel.h/.cpp` | Modele din voxeli de 3 mm, care pot fi mutate și rotite (raza intră în spațiul modelului) |
-| `src/shapes.h` | Forme pentru modelele din voxeli de 3 mm: cutii, cutii rotunjite, cilindri, sfere, bare |
-| `src/house.h/.cpp` | Casa-hambar: pereți, acoperiș, ferestre, camere, mobilier, lămpi |
-| `src/tractor.h/.cpp` | Tractorul: forma caroseriei și a roților, plasarea pieselor, fizica, coliziunea, faruri |
-| `src/wind.h/.cpp` | Vântul: rafale, frunzișul și iarba care se mișcă |
-| `src/detail.h` | Grila de voxeli mai mici (8×8×8 într-o cărămidă) |
-| `src/wheat.h/.cpp` | Lanul de grâu: plantele desenate în voxeli mici, îndoite de vânt |
-| `src/main.cpp` | Randare într-un fișier PPM |
-| `src/viewer.cpp` | Viewer interactiv SDL2 |
-
-Unitatea din lume este o cărămidă (2.5 cm). Ferma are 9.6 m × 2 m × 9.6 m. Tractorul are 1.55 m lungime și 0.97 m înălțime și este făcut din voxeli de 3 mm (8 pe latura unei cărămizi). Nu e scris în grila lumii: e un obiect separat, iar razele sunt mutate în spațiul lui (al caroseriei sau al fiecărei roți) și îl parcurg acolo. Așa poate fi rotit la orice unghi, fără găuri.
 
 ## Build
 
@@ -48,8 +37,8 @@ Linux / macOS:
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-./build/brick_engine 800 500 farm.ppm 128   # largime, inaltime, fisier, samples per pixel
-./build/brick_viewer 640 360                # fereastra interactiva (necesita SDL2)
+./build/brick_engine 800 500 farm.ppm 128   # latime, inaltime, fisier, samples per pixel
+./build/brick_viewer 960 540                # fereastra interactiva (necesita SDL2)
 ```
 
 Windows (Developer PowerShell):
@@ -58,41 +47,83 @@ Windows (Developer PowerShell):
 cmake -B build
 cmake --build build --config Release
 .\build\Release\brick_engine.exe 800 500 farm.ppm 128
-.\build\Release\brick_viewer.exe 640 360
+.\build\Release\brick_viewer.exe 960 540
 ```
+
+## Cum se joacă
+
+Pornești în combină, pe aleea de pietriș de lângă silozuri, cu fața spre lanul de porumb.
+
+1. Apasă **E** ca să pornești combina (hederul și treieratul). Melcul hederului începe să se rotească.
+2. Condu cu **W A S D** prin lan. Tot porumbul din fața hederului e cules, iar în urmă rămâne miriștea. Cu combina pornită, viteza maximă e de 8 km/h, ca la recoltat. Cu ea oprită, pe drum, merge până la 25 km/h.
+3. Titlul ferestrei arată cât e de plin buncărul (din 14,1 m³). Când se umple, combina nu mai culege și îți spune să mergi la siloz.
+4. Du combina pe alee, lângă elevator, cu **partea stângă spre groapa cu grătar** (de exemplu, mergând spre nord pe alee).
+5. Apasă **U**: melcul de descărcare iese spre stânga (în circa 5 s). Mergi încet până când burlanul ajunge deasupra grătarului. Titlul îți arată distanța până la groapă. Boabele încep să curgă și trec în siloz.
+6. Apasă din nou **U** ca să strângi melcul, apoi **E** ca să pornești iar la recoltat.
+
+Roțile din spate virează, ca la o combină reală, așa că spatele mașinii se mișcă în lateral când virezi.
 
 ## Viewer: controale
 
-Modul implicit este **Drive**. Tab comută între Drive și Fly.
+**Tab** comută între modul Drive și modul Fly. **C** schimbă vehiculul între combină și tractor.
 
-| Control | Drive (tractor) | Fly (cameră liberă) |
+| Control | Drive (combină / tractor) | Fly (cameră liberă) |
 |---|---|---|
 | W / S | accelerează / marșarier | înainte / înapoi |
 | A / D | virează stânga / dreapta | stânga / dreapta |
 | Space | frânează | sus |
 | Shift | | jos |
 | Ctrl (ținut) | | mișcare de 3 ori mai rapidă |
-| Mouse | orbitează camera în jurul tractorului | privește în jur |
+| Mouse | orbitează camera în jurul vehiculului | privește în jur |
+| E | pornește / oprește combina | |
+| U | scoate / strânge melcul de descărcare | |
 
-Global: **L** aprinde / stinge farurile, **H** aprinde / stinge lămpile din casă, **N** trece între lumina de zi, apusul de soare (golden hour) și amurg, **V** trece între calm, briză (implicit) și vânt puternic, **Esc** eliberează / recaptează mouse-ul, **Q** iese.
+Global: **L** aprinde / stinge farurile tractorului și luminile de lucru ale combinei, **H** aprinde / stinge lămpile din casă, **N** trece între zi, apus (golden hour) și amurg, **V** trece între calm, briză și vânt puternic, **Esc** eliberează / recaptează mouse-ul, **Q** iese.
 
-Când bate vântul, imaginea nu mai ajunge la 256 de eșantioane: viewer-ul face media ultimelor 8 cadre, ca mișcarea frunzelor să rămână lină. Pe calm (V) imaginea se curăță complet, ca înainte.
+Vehiculele se opresc în copaci, garduri, clădiri și silozuri. Porumbul, grâul, iarba și florile nu le opresc.
 
-Tractorul se oprește la garduri și la alte obiecte solide. Florile sunt călcate, nu opresc tractorul.
+Al treilea argument este un număr de cadre după care viewer-ul se închide, pentru teste automate: `brick_viewer 640 360 300`.
 
-Al treilea argument este un număr de cadre după care se închide, pentru teste automate: `brick_viewer 640 360 300`.
+## Simplificări față de realitate
+
+- **Recolta e de 6 ori mai mare decât în realitate.** Un lan bun dă aproximativ 11 t/ha, adică circa 1,5 litri de boabe pe m². Cu atât, buncărul de 14,1 m³ s-ar umple după aproape 1 ha, iar lanul din joc are doar 0,36 ha. În joc se umple după aproximativ 1500 m² (4–5 treceri prin lan).
+- **Descărcarea e de 3 ori mai rapidă:** circa 35 s pentru un buncăr plin, față de aproximativ 105 s la o combină reală.
+- Boabele din buncăr sunt o suprafață plană care urcă (nu un con de boabe), iar jetul care cade din burlan e static.
+- Interiorul combinei (sita, rotorul, curățirea) nu e modelat: se văd doar caroseria și ce e la exterior.
+- Modelele sunt făcute după combine, silozuri și tractoare reale, dar fără logo-uri sau nume de mărci.
+
+## Structură
+
+| Fișier | Rol |
+|---|---|
+| `src/vec3.h` | Vector 3D minimal |
+| `src/world.h/.cpp` | Grila de cărămizi (un `uint8_t` per celulă = material), cu numărătoare pe blocuri de 8³ |
+| `src/raycast.h/.cpp` | Traversarea DDA: prima cărămidă lovită de o rază |
+| `src/renderer.h/.cpp` | Cameră, lumină progresivă, umbre, bounce indirect, ceață, culori, threads, PPM |
+| `src/farm.h/.cpp` | Scena fermei și planul ei (drumuri, hambar, iaz, gard, copaci, iarbă, flori) |
+| `src/micromodel.h/.cpp` | Modele din micro-voxeli care pot fi mutate și rotite (raza intră în spațiul modelului) |
+| `src/shapes.h` | Forme pentru modele: cutii, cutii rotunjite, cilindri, sfere, bare |
+| `src/object.h` | Un model așezat în lume: poziție, rotație, scară |
+| `src/tile.h` | Plăci repetate de micro-voxeli (pentru lanul de porumb și pajiște) |
+| `src/combine.h/.cpp` | Combina: modelul, fizica, recoltarea, descărcarea, luminile |
+| `src/corn.h/.cpp` | Lanul de porumb: plantele, miriștea și ce s-a recoltat |
+| `src/silo.h/.cpp` | Silozurile și elevatorul cu groapa de descărcare |
+| `src/tractor.h/.cpp` | Tractorul: caroseria, roțile, fizica, coliziunea, farurile |
+| `src/house.h/.cpp` | Casa-hambar: pereți, acoperiș, ferestre, camere, mobilier, lămpi |
+| `src/meadow.h/.cpp` | Firele de iarbă și florile din micro-voxeli |
+| `src/wind.h/.cpp` | Vântul: rafale, frunzișul și iarba care se mișcă |
+| `src/detail.h` | Grila de micro-voxeli a lanului de grâu |
+| `src/wheat.h/.cpp` | Lanul de grâu |
+| `src/main.cpp` | Randare într-un fișier PPM |
+| `src/viewer.cpp` | Viewer interactiv SDL2 |
 
 ## Ce modifici ca să experimentezi
 
-- Fermă: `make_farm_world()` în `src/farm.cpp`.
-- Tractor: forma în `make_body()` și `make_wheel()` din `src/tractor.cpp` (fiecare piesă e o formă pictată peste cele de dinainte: cutii rotunjite, cilindri, bare, arcuri), mărimile în constantele de la începutul fișierului, iar punctul de start este `Pose{170, 230, 0}` în `src/viewer.cpp`.
-- Casa: `make_barn_house()` în `src/house.cpp` (fiecare cameră are funcția ei: `ground_floor`, `kitchen`, `dining`, `living`), locul ei în `kHouseOrigin` din `src/house.h`, iar tiparele (silex, scânduri, covor, cărți) în `albedo_at()`.
-- Vegetația și copacii: funcțiile `oak`, `pine`, `birch` și zonele rezervate în `src/farm.cpp`.
-- Orizontul: `terrain_height()` în `src/renderer.cpp`.
-- Lumină: presetele zilei în `lighting_for()` din `src/renderer.cpp` (direcția soarelui, culoarea, mărimea discului pentru umbre și culorile cerului).
-- Ceață: `fog_density` în `RenderSettings`.
-- Culori: `albedo_of()` (culoarea de bază) și `albedo_at()` (variațiile per cărămidă) în `src/renderer.cpp`.
-- Luciu și reflexii: `gloss_of()`. Valurile apei: `water_normal()`. Norii: `sky()`.
-- Grâul: dimensiunile plantelor (înălțime, spic, ariste, frunze) și desimea lor în `src/wheat.cpp`, iar culorile `WheatStem`, `WheatEar`, `WheatAwn`, `WheatLeaf` în `albedo_of()`.
-- Vântul: direcția (`kWindDirX/Z`) și rafalele (`wind_gust()`) în `src/wind.h/.cpp`, cât de mult se apleacă frunzele și iarba în `make_wind_model()`, iar intensitățile tastei V în `wind_strengths` din `src/viewer.cpp`.
-- Viteza tractorului: `step_tractor()` în `src/tractor.cpp`.
+- Planul fermei: comentariul din `src/farm.h` și `make_farm_world()` din `src/farm.cpp`.
+- Combina: forma în `make_body()` (`chassis_and_body`, `grain_tank`, `cab`, `feeder_house`, `header`) din `src/combine.cpp`. Vitezele, recolta (`0.00153f * 6.0f`) și debitul de descărcare (`0.4f`) sunt în `step_combine()`, iar locul de start în `src/viewer.cpp`.
+- Porumbul: `src/corn.cpp` (desimea, înălțimea, frunzele, știuleții, miriștea).
+- Silozurile: `make_silo_site()` în `src/silo.cpp`, iar pozițiile lor în `src/silo.h`.
+- Tractorul: `make_body()` și `make_wheel()` din `src/tractor.cpp`, iar viteza în `step_tractor()`.
+- Casa: `make_barn_house()` în `src/house.cpp`, iar locul ei în `kHouseOrigin` din `src/house.h`.
+- Lumina: `lighting_for()` din `src/renderer.cpp`. Culorile: `albedo_of()` și `albedo_at()`. Luciul: `gloss_of()`.
+- Vântul: `src/wind.h/.cpp`, iar intensitățile tastei V în `wind_strengths` din `src/viewer.cpp`.

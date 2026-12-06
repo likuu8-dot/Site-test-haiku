@@ -28,7 +28,7 @@ float wind_gust(float x, float z, float time) {
 }
 
 WindModel make_wind_model(const World& world) {
-    WindModel m{world, {}, {}};
+    WindModel m{world, {}, {}, {}};
     World& bare = m.bare;
     const int nx = world.nx(), ny = world.ny(), nz = world.nz();
 
@@ -58,7 +58,10 @@ WindModel make_wind_model(const World& world) {
                     ymax = std::max(ymax, cy);
                     sx += cx;
                     sz += cz;
-                    const int n[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+                    // Neighbours up to 2 bricks apart, so a crown with gaps stays one group.
+                    static const int n[18][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1},
+                                                 {2, 0, 0}, {-2, 0, 0}, {0, 2, 0}, {0, -2, 0}, {0, 0, 2}, {0, 0, -2},
+                                                 {1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1}, {1, 0, 1}, {-1, 0, -1}};
                     for (const auto& d : n) {
                         const int ax = cx + d[0], ay = cy + d[1], az = cz + d[2];
                         if (!world.inside(ax, ay, az) || seen[index(ax, ay, az)] || !is_leaf(world.get(ax, ay, az))) continue;
@@ -67,14 +70,18 @@ WindModel make_wind_model(const World& world) {
                     }
                 }
 
-                const uint32_t group = uint32_t(m.anchors.size());
                 const float cx = float(sx / double(crown.size())), cz = float(sz / double(crown.size()));
+                // The forest belt round the farm stands still: it is far from the camera, and it
+                // would cost a lot of work every frame.
+                const float border = 90.0f;
+                if (cx < border || cz < border || cx > float(nx) - border || cz > float(nz) - border) continue;
+                const uint32_t group = uint32_t(m.anchors.size());
                 m.anchors.push_back({cx, cz, hash_phase(int(cx), int(cz))});
-                const float size = std::clamp(float(ymax) / 40.0f, 0.3f, 1.0f); // tall trees sway more
+                const float size = std::clamp(float(ymax) / 100.0f, 0.3f, 1.0f); // tall trees sway more
                 const float span = float(ymax - ymin + 1);
                 for (WindModel::Voxel& v : crown) {
                     const float up = float(v.y - ymin + 1) / span;
-                    v.bend = 2.0f * size * (0.35f + 0.65f * up);
+                    v.bend = 3.0f * size * (0.35f + 0.65f * up);
                     v.group = group;
                     bare.set(v.x, v.y, v.z, Empty);
                     m.voxels.push_back(v);
@@ -92,11 +99,18 @@ WindModel make_wind_model(const World& world) {
                 bare.set(x, y, z, Empty);
             }
         }
+    reset_wind(m);
     return m;
 }
 
-void apply_wind(World& out, const WindModel& m, float time, float strength) {
-    out = m.bare;
+void reset_wind(WindModel& m) {
+    m.written.clear();
+    for (const WindModel::Voxel& v : m.voxels) m.written.push_back({v.x, v.y, v.z});
+}
+
+void apply_wind(World& out, WindModel& m, float time, float strength) {
+    for (const WindModel::Cell& c : m.written) out.set(c.x, c.y, c.z, m.bare.get(c.x, c.y, c.z));
+    m.written.clear();
 
     // One offset per group: lean with the wind, more in a gust, plus a flutter along
     // and across the wind.
@@ -112,6 +126,9 @@ void apply_wind(World& out, const WindModel& m, float time, float strength) {
         const float a = along[v.group] * v.bend, c = across[v.group] * v.bend;
         const int x = v.x + int(std::lround(a * kWindDirX - c * kWindDirZ));
         const int z = v.z + int(std::lround(a * kWindDirZ + c * kWindDirX));
-        if (out.get(x, v.y, z) == Empty) out.set(x, v.y, z, v.material); // never into trunks or walls
+        if (out.get(x, v.y, z) == Empty) { // never into trunks or walls
+            out.set(x, v.y, z, v.material);
+            m.written.push_back({int16_t(x), v.y, int16_t(z)});
+        }
     }
 }

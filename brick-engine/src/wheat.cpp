@@ -14,14 +14,14 @@
 namespace {
 
 constexpr float kPi = 3.14159265f;
-constexpr float kRowSpacing = 5.0f;    // 12.5 cm between rows
-constexpr float kPlantSpacing = 0.75f; // 1.9 cm between plants along a row
-constexpr float kRow0 = float(kFieldZ0) + 2.5f;
+constexpr float kRowSpacing = 1.0f;    // 12.5 cm between rows
+constexpr float kPlantSpacing = 0.35f; // 4.4 cm between plants along a row
+constexpr float kRow0 = float(kFieldZ0) + 0.5f;
 constexpr int kRows = int(float(kFieldZ1 - kFieldZ0) / kRowSpacing);
 constexpr int kCols = int(float(kFieldX1 - kFieldX0) / kPlantSpacing);
 constexpr float kStep = 1.0f / float(kMicro);
-constexpr float kBend = 3.0f; // how far the top of a plant moves in a fresh breeze, in bricks (7.5 cm)
-constexpr int kReach = 12;    // bricks a plant can reach from its row, along z
+constexpr float kBend = 0.6f; // how far the top of a plant moves in a fresh breeze, in bricks (7.5 cm)
+constexpr int kReach = 2;     // bricks a plant can reach from its row, along z
 // Rows are drawn in groups. Two groups of the same parity are at least one group apart,
 // more than twice the reach, so they never write the same brick.
 constexpr int kGroupRows = (2 * kReach + int(kRowSpacing)) / int(kRowSpacing);
@@ -80,16 +80,16 @@ void draw_plant(Writer& w, int row, int col, float time, float strength) {
     Rng r{plant_seed(row, col)};
     if (r.next() < 0.06f) return; // a few gaps in the rows
 
-    const float bx = float(kFieldX0) + (float(col) + 0.5f) * kPlantSpacing + (r.next() - 0.5f) * 0.5f;
-    const float bz = kRow0 + float(row) * kRowSpacing + (r.next() - 0.5f) * 0.7f;
-    const float H = 30.0f + 6.0f * r.next(); // 75-90 cm up to the top of the ear
-    const float E = 3.4f + 0.6f * r.next();  // ear 8.5-10 cm
+    const float bx = float(kFieldX0) + (float(col) + 0.5f) * kPlantSpacing + (r.next() - 0.5f) * 0.2f;
+    const float bz = kRow0 + float(row) * kRowSpacing + (r.next() - 0.5f) * 0.15f;
+    const float H = 6.0f + 1.2f * r.next(); // 75-90 cm up to the top of the ear
+    const float E = 0.68f + 0.12f * r.next(); // ear 8.5-10 cm
     const float face = r.next() * 2.0f * kPi;
     const Vec3 f{std::cos(face), 0.0f, std::sin(face)};  // the wide side of the ear
     const Vec3 n{-std::sin(face), 0.0f, std::cos(face)}; // its thin side
 
     // Ripe ears are heavy and nod a little, each plant in its own direction.
-    const float lean_dir = r.next() * 2.0f * kPi, lean_len = 0.3f + 0.6f * r.next();
+    const float lean_dir = r.next() * 2.0f * kPi, lean_len = 0.06f + 0.12f * r.next();
     const Vec3 lean{std::cos(lean_dir) * lean_len, 0.0f, std::sin(lean_dir) * lean_len};
 
     // Wind: lean with the wind, more in a gust, plus a flutter that runs along the field.
@@ -137,7 +137,7 @@ void draw_plant(Writer& w, int row, int col, float time, float strength) {
         const Vec3 c = axis(yr);
         const float taper = std::min(1.0f, 0.55f + 3.0f * t) * std::min(1.0f, 0.35f + 2.5f * (1.0f - t));
         const float bump = 0.8f + 0.2f * std::fabs(std::sin(kPi * t * 9.5f));
-        const float rw = 0.25f * taper * bump, rt = 0.16f * taper;
+        const float rw = 0.09f * taper * bump, rt = 0.06f * taper;
         const float inv_w = 1.0f / (rw * rw), inv_t = 1.0f / (rt * rt);
         for (int mz = micro(c.z - rw); mz <= micro(c.z + rw); ++mz)
             for (int mx = micro(c.x - rw); mx <= micro(c.x + rw); ++mx) {
@@ -150,17 +150,17 @@ void draw_plant(Writer& w, int row, int col, float time, float strength) {
 
     // Awns: stiff bristles, about 6 cm, one from each upper spikelet, on alternate edges of the
     // ear, fanning out more towards the top. One more at the tip.
-    const float awn_len = 2.0f + 0.8f * r.next();
+    const float awn_len = 0.4f + 0.16f * r.next();
     const Vec3 up{0.0f, 1.0f, 0.0f};
     for (int j = 0; j < 6; ++j) {
         const float side = (j % 2 == 0) ? -1.0f : 1.0f;
-        const Vec3 start = axis(ear0 + E * (0.3f + 0.12f * float(j))) + f * (0.2f * side);
+        const Vec3 start = axis(ear0 + E * (0.3f + 0.12f * float(j))) + f * (0.06f * side);
         const Vec3 dir = normalize(up + f * ((0.35f + 0.04f * float(j)) * side) + n * (0.06f * side) + tip_slope);
-        for (float s = 0.0f; s < awn_len; s += 0.1f) w.put(start + dir * s, Awn);
+        for (float s = 0.0f; s < awn_len; s += 0.06f) w.put(start + dir * s, Awn);
     }
     {
         const Vec3 dir = normalize(up + tip_slope);
-        for (float s = 0.0f; s < awn_len * 0.9f; s += 0.1f) w.put(axis(H) + dir * s, Awn);
+        for (float s = 0.0f; s < awn_len * 0.9f; s += 0.06f) w.put(axis(H) + dir * s, Awn);
     }
 
     // Two dry leaves on opposite sides of the stem: they rise, then droop.
@@ -169,15 +169,15 @@ void draw_plant(Writer& w, int row, int col, float time, float strength) {
         const float a = leaf_dir + float(k) * kPi + (r.next() - 0.5f) * 0.6f;
         const Vec3 d{std::cos(a), 0.0f, std::sin(a)};
         const Vec3 side{-std::sin(a), 0.0f, std::cos(a)};
-        const float len = 3.6f + 1.2f * r.next();
+        const float len = 0.72f + 0.24f * r.next();
         Vec3 p = axis(H * (0.36f + 0.2f * float(k) + 0.05f * r.next()));
         float pitch = 0.75f;
-        for (float u = 0.0f; u < len; u += 0.11f) {
-            const float hw = 0.18f * std::sqrt(1.0f - u / len) + 0.03f;
-            for (float s = -hw; s <= hw; s += 0.11f) w.put(p + side * s, Leaf);
+        for (float u = 0.0f; u < len; u += 0.06f) {
+            const float hw = 0.06f * std::sqrt(1.0f - u / len);
+            for (float s = -hw; s <= hw; s += 0.06f) w.put(p + side * s, Leaf);
             w.put(p, Leaf);
-            p = p + (d * std::cos(pitch) + up * std::sin(pitch)) * 0.11f;
-            pitch -= 0.05f;
+            p = p + (d * std::cos(pitch) + up * std::sin(pitch)) * 0.06f;
+            pitch -= 0.14f;
         }
     }
 }

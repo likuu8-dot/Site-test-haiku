@@ -17,10 +17,10 @@ constexpr float kSelfOffset = 1e-3f; // 2.5 mm, avoids re-hitting the surface we
 constexpr float kFar = 1e30f;
 const Vec3 kHeadlightColor{1.0f, 0.95f, 0.75f};
 
-// Terrain beyond the farm. The farm footprint is 384 x 384 centred at (192, 192).
-constexpr float kFarmCentre = 192.0f;
-constexpr float kFlatUntil = 300.0f;   // distance from the centre where hills start to rise
-constexpr float kHillsFull = 480.0f;   // distance where hills reach full height
+// Terrain beyond the farm. The farm footprint is 1024 x 1024 centred at (512, 512).
+constexpr float kFarmCentre = 512.0f;
+constexpr float kFlatUntil = 760.0f;   // distance from the centre where hills start to rise
+constexpr float kHillsFull = 1400.0f;  // distance where hills reach full height
 
 Vec3 albedo_of(uint8_t m) {
     switch (m) {
@@ -73,6 +73,20 @@ Vec3 albedo_of(uint8_t m) {
         case LampShade:    return {0.85f, 0.78f, 0.65f};
         case FireGlow:     return {1.00f, 0.45f, 0.12f};
         case Books:        return {0.40f, 0.30f, 0.25f};
+        // Ripe, dry field corn: straw-coloured stalks and husks, grey-brown leaves.
+        case CornStalk:    return {0.60f, 0.50f, 0.32f};
+        case CornLeaf:     return {0.52f, 0.43f, 0.28f};
+        case CornHusk:     return {0.80f, 0.70f, 0.48f};
+        case CornTassel:   return {0.45f, 0.34f, 0.20f};
+        case CornGrain:    return {0.92f, 0.62f, 0.10f};
+        case BinSteel:     return {0.60f, 0.62f, 0.64f};
+        case Concrete:     return {0.58f, 0.57f, 0.53f};
+        case Gravel:       return {0.48f, 0.45f, 0.40f};
+        case CombineGreen: return {0.05f, 0.24f, 0.06f};
+        case CombineYellow: return {0.85f, 0.62f, 0.04f};
+        case Skin:         return {0.72f, 0.50f, 0.38f};
+        case Denim:        return {0.13f, 0.20f, 0.36f};
+        case Shirt:        return {0.55f, 0.12f, 0.10f};
         default:          return {1.00f, 0.00f, 1.00f}; // magenta = unknown material
     }
 }
@@ -309,6 +323,34 @@ Vec3 albedo_at(const Hit& h, const RenderSettings& s) {
         case FabricAccent:
             a = a * (1.0f + r * 0.08f + 0.05f * float((h.x + h.y + h.z) & 1));
             break;
+        case CornStalk:
+        case CornLeaf:
+        case CornHusk:
+        case CornTassel: {
+            // Some plants have dried more than others; each micro-voxel gets a small jitter.
+            const float dry = fbm(h.x * 0.05f + 31.0f, h.z * 0.05f, 2);
+            a = a * (0.8f + 0.4f * dry);
+            if (h.material == CornLeaf) a = mul(a, Vec3{1.0f, 0.97f - 0.12f * dry, 0.92f - 0.2f * dry});
+            const float rm = hash01(h.x * 8 + h.micro % 8, h.y * 8 + (h.micro / 8) % 8, h.z * 8 + h.micro / 64) - 0.5f;
+            a = a * (1.0f + rm * 0.3f);
+            break;
+        }
+        case CornGrain:
+            a = a * (1.0f + r * 0.35f);
+            break;
+        case BinSteel: {
+            // Corrugated sheets: bright and dark bands every 7.6 cm (the ripples catch the light),
+            // and sheets of slightly different shine.
+            const float ripple = 0.5f + 0.5f * std::sin(float(h.y) * (2.0f * kPi / 5.0f));
+            a = a * (0.82f + 0.3f * ripple + (hash01(h.x / 96, h.y / 72, h.z / 96) - 0.5f) * 0.12f + r * 0.03f);
+            break;
+        }
+        case Gravel:
+            a = a * (1.0f + r * 0.25f + r2 * 0.1f);
+            break;
+        case Concrete:
+            a = a * (1.0f + r * 0.08f + (fbm(h.x * 0.1f, h.z * 0.1f, 2) - 0.5f) * 0.2f);
+            break;
         case Wood:  a = a * (1.0f + r * 0.25f); break;
         case Stone: a = a * (1.0f + r * 0.35f); break;
         case Hay:   a = a * (1.0f + r * 0.20f); break;
@@ -335,6 +377,9 @@ Gloss gloss_of(uint8_t m) {
         case BlackTrim:    return {0.04f, 0.15f, false};
         case Rim:          return {0.05f, 0.15f, false};
         case Metal:        return {0.55f, 0.25f, true};
+        case BinSteel:     return {0.30f, 0.30f, true};
+        case CombineGreen: return {0.05f, 0.08f, false};
+        case CombineYellow: return {0.05f, 0.10f, false};
         case Oak:          return {0.04f, 0.25f, false};
         case Ceramic:      return {0.05f, 0.05f, false};
         case Worktop:      return {0.04f, 0.10f, false};
@@ -361,22 +406,22 @@ float terrain_height(float x, float z) {
     const float r = std::sqrt(dx * dx + dz * dz);
     const float w = smoothstep(kFlatUntil, kHillsFull, r);
     if (w <= 0.0f) return 1.0f;
-    const float h = 0.5f + 0.5f * std::sin(x * 0.0061f + 1.3f) * std::cos(z * 0.0047f - 0.4f)
-                  + 0.25f * std::sin(x * 0.017f + z * 0.011f);
-    return 1.0f + 170.0f * w * std::max(0.0f, h - 0.1f);
+    const float h = 0.5f + 0.5f * std::sin(x * 0.0024f + 1.3f) * std::cos(z * 0.0019f - 0.4f)
+                  + 0.25f * std::sin(x * 0.0068f + z * 0.0044f);
+    return 1.0f + 420.0f * w * std::max(0.0f, h - 0.1f);
 }
 
 // Sphere-traces the heightfield. Returns the first distance where the ray is below it.
 bool terrain_hit(Vec3 o, Vec3 d, float max_t, float& t_out) {
     float t = 0.0f;
-    for (int i = 0; i < 300 && t < max_t; ++i) {
+    for (int i = 0; i < 400 && t < max_t; ++i) {
         const Vec3 p = o + d * t;
         const float dy = p.y - terrain_height(p.x, p.z);
         if (dy < 0.05f) {
             t_out = t;
             return true;
         }
-        t += std::max(dy * 0.3f, 0.5f);
+        t += std::max(dy * 0.3f, 1.5f);
     }
     return false;
 }
@@ -384,7 +429,7 @@ bool terrain_hit(Vec3 o, Vec3 d, float max_t, float& t_out) {
 // Radiance of a ray that did not hit any brick: terrain on the horizon, otherwise the sky.
 Vec3 miss_radiance(Vec3 origin, Vec3 dir, const RenderSettings& s, bool sun_disc = true) {
     float t = 0.0f;
-    if (!terrain_hit(origin, dir, 6000.0f, t)) return sky(dir, s, sun_disc);
+    if (!terrain_hit(origin, dir, 16000.0f, t)) return sky(dir, s, sun_disc);
 
     const Vec3 p = origin + dir * t;
     const float e = 1.0f;
@@ -392,7 +437,7 @@ Vec3 miss_radiance(Vec3 origin, Vec3 dir, const RenderSettings& s, bool sun_disc
     const float dhdz = (terrain_height(p.x, p.z + e) - terrain_height(p.x, p.z - e)) / (2.0f * e);
     const Vec3 n = normalize(Vec3{-dhdx, 1.0f, -dhdz});
     const float h = terrain_height(p.x, p.z);
-    const float forest = std::clamp(smoothstep(40.0f, 90.0f, h) + (fbm(p.x * 0.01f, p.z * 0.01f, 3) - 0.5f), 0.0f, 1.0f);
+    const float forest = std::clamp(smoothstep(100.0f, 220.0f, h) + (fbm(p.x * 0.01f, p.z * 0.01f, 3) - 0.5f), 0.0f, 1.0f);
     const Vec3 albedo = Vec3{0.18f, 0.34f, 0.12f} * (1.0f - forest) + Vec3{0.07f, 0.17f, 0.08f} * forest;
 
     const Lighting& L = s.lighting;

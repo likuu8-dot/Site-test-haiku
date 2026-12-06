@@ -1,8 +1,12 @@
-// Interactive viewer for the voxel farm, with a drivable tractor.
+// Interactive viewer for the voxel farm, with a drivable combine harvester and a tractor.
 //
 // Modes (switch with Tab):
 //   Drive (default)  W/S throttle and reverse, A/D steer, Space brakes,
-//                    mouse orbits the camera around the tractor.
+//                    mouse orbits the camera around the vehicle.
+//                    C switches between the combine and the tractor.
+//                    Combine: E starts / stops the header and the threshing (it harvests the
+//                    corn it drives through), U swings the unloading auger out / back; with
+//                    the spout over the grate of the pit by the grain bins the tank empties.
 //   Fly              W/A/S/D move relative to the view, Space/Shift up and down,
 //                    mouse looks around.
 // Both modes:  L = headlights, N = day / golden hour / dusk, V = calm / breeze / strong wind,
@@ -20,10 +24,15 @@
 #include <cstdlib>
 #include <vector>
 
+#include "combine.h"
+#include "corn.h"
 #include "farm.h"
 #include "house.h"
+#include "meadow.h"
+#include "object.h"
 #include "raycast.h"
 #include "renderer.h"
+#include "silo.h"
 #include "tractor.h"
 #include "wheat.h"
 #include "wind.h"
@@ -83,14 +92,15 @@ Vec3 pull_in(const World& world, Vec3 target, Vec3 position) {
     return target + dir * std::max(2.0f, h.t - 3.0f);
 }
 
-// Third-person camera behind the tractor. orbit rotates it around the vehicle.
-Camera follow_camera(const World& world, const Tractor& t, float orbit) {
-    const float a = t.pose.yaw + orbit;
-    const Vec3 target{t.pose.x, 16.0f, t.pose.z};
+// Third-person camera behind a vehicle. orbit rotates it around the vehicle; size scales the
+// distance (1 for the tractor, larger for the combine).
+Camera follow_camera(const World& world, float x, float z, float yaw, float orbit, float size) {
+    const float a = yaw + orbit;
+    const Vec3 target{x, 16.0f * size, z};
     const Vec3 behind{-std::sin(a), 0.0f, -std::cos(a)};
     Camera c;
     c.target = target;
-    c.position = pull_in(world, target, target + behind * 130.0f + Vec3{0.0f, 55.0f, 0.0f});
+    c.position = pull_in(world, target, target + behind * (130.0f * size) + Vec3{0.0f, 55.0f * size, 0.0f});
     c.fov_deg = 50.0f;
     return c;
 }
@@ -151,21 +161,36 @@ int main(int argc, char** argv) {
     build_wheat(wheat, 0.0f, 0.0f);
     World base = make_farm_world();
     base.detail = &wheat;
+    CornField corn;      // the plants are tiles of micro-voxels; harvesting marks the columns cut
+    base.corn = &corn;
+    const Meadow meadow;
+    base.meadow = &meadow;
     const House house = make_barn_house(kHouseOrigin);
     mark_house_footprint(base, house);
     const HouseObject house_object(house);
-    base.objects = {&house_object};
+    const SiloSite silo = make_silo_site();
+    mark_silo_footprint(base);
+    const ModelObject bin_a(silo.bin, kBinPos[0]), bin_b(silo.bin, kBinPos[1]), leg(silo.leg, kLegPos);
     const TractorModel tractor_model = make_tractor_model();
     Tractor tractor;
-    tractor.pose = Pose{170.0f, 230.0f, 0.0f};
-    const WindModel wind = make_wind_model(base);
+    tractor.pose = Pose{330.0f, 360.0f, 1.5708f};   // in the yard, facing east
+    const CombineModel combine_model = make_combine_model();
+    Combine combine;
+    combine.pose = CombinePose{480.0f, 600.0f, 1.5708f}; // on the drive by the bins, facing the corn
+    CombineObject combine_object(combine_model);
+    combine_object.set(combine);
+    bool driving_combine = true;
+    WindModel wind = make_wind_model(base);
     int wind_level = 1;
     float wind_time = 0.0f;
     float wheat_timer = 0.0f;
     TractorObject tractor_object(tractor_model);
     tractor_object.set(tractor);
     World draw = base;
-    draw.objects = {&house_object, &tractor_object};
+    const auto scene_objects = [&]() -> std::vector<const RayObject*> {
+        return {&house_object, &bin_a, &bin_b, &leg, &tractor_object, &combine_object};
+    };
+    draw.objects = scene_objects();
 
     enum class Mode { Drive, Fly };
     Mode mode = Mode::Drive;
@@ -176,7 +201,9 @@ int main(int argc, char** argv) {
     bool lighting_changed = false;
     float orbit = 0.0f;
     FlyCamera fly;
-    look_at(fly, Vec3{170.0f, 10.0f, 230.0f});
+    fly.position = Vec3{560.0f, 70.0f, 470.0f};
+    look_at(fly, Vec3{450.0f, 20.0f, 560.0f});
+    bool toggle_run = false, toggle_unload = false;
 
     RenderSettings settings;
     settings.width = width;
@@ -236,6 +263,15 @@ int main(int argc, char** argv) {
                                 time_of_day = TimeOfDay((int(time_of_day) + 1) % 3);
                                 lighting_changed = true;
                                 break;
+                            case SDLK_c:
+                                driving_combine = !driving_combine;
+                                break;
+                            case SDLK_e:
+                                toggle_run = true;
+                                break;
+                            case SDLK_u:
+                                toggle_unload = true;
+                                break;
                             case SDLK_v:
                                 wind_level = (wind_level + 1) % 3;
                                 lighting_changed = true;
@@ -283,8 +319,19 @@ int main(int argc, char** argv) {
             controls.steer = (keys[SDL_SCANCODE_D] ? 1.0f : 0.0f) - (keys[SDL_SCANCODE_A] ? 1.0f : 0.0f);
             controls.brake = keys[SDL_SCANCODE_SPACE] != 0;
 
-            tractor_moved = step_tractor(tractor, base, tractor_model, controls, dt);
-            cam = follow_camera(base, tractor, orbit);
+            if (driving_combine) {
+                CombineControls cc;
+                cc.throttle = controls.throttle;
+                cc.steer = controls.steer;
+                cc.brake = controls.brake;
+                cc.toggle_run = toggle_run;
+                cc.toggle_unload = toggle_unload;
+                tractor_moved = step_combine(combine, base, corn, combine_model, cc, dt);
+                cam = follow_camera(base, combine.pose.x, combine.pose.z, combine.pose.yaw, orbit, 1.5f);
+            } else {
+                tractor_moved = step_tractor(tractor, base, tractor_model, controls, dt);
+                cam = follow_camera(base, tractor.pose.x, tractor.pose.z, tractor.pose.yaw, orbit, 1.0f);
+            }
         } else {
             const Vec3 fwd = fly.flat_forward();
             const Vec3 rgt = fly.right();
@@ -303,6 +350,8 @@ int main(int argc, char** argv) {
             cam = fly.to_camera(kFovDeg);
         }
 
+        toggle_run = toggle_unload = false;
+
         // Scene for this frame: foliage and wheat blown by the wind, and the tractor.
         const float wind_strength = wind_strengths[wind_level];
         if (wind_strength > 0.0f) {
@@ -315,10 +364,12 @@ int main(int argc, char** argv) {
             }
         } else if (world_changed) {
             draw = base;
+            reset_wind(wind);
             build_wheat(wheat, wind_time, 0.0f);
         }
-        draw.objects = {&house_object, &tractor_object};
+        draw.objects = scene_objects();
         tractor_object.set(tractor);
+        combine_object.set(combine);
         world_changed = world_changed || tractor_moved;
         settings.wind_time = wind_time;
         settings.wind_strength = wind_strength;
@@ -327,6 +378,10 @@ int main(int argc, char** argv) {
         settings.lighting = lighting_for(time_of_day);
         settings.headlight_emission = headlights_on ? 6.0f : 0.0f;
         settings.spot_lights = headlights_on ? headlights(tractor.pose) : std::vector<SpotLight>{};
+        if (headlights_on) {
+            const std::vector<SpotLight> work = combine_lights(combine);
+            settings.spot_lights.insert(settings.spot_lights.end(), work.begin(), work.end());
+        }
         settings.lamp_emission = house_lights_on ? 1.0f : 0.0f;
         if (house_lights_on) settings.spot_lights.insert(settings.spot_lights.end(), lamps.begin(), lamps.end());
 
@@ -360,11 +415,20 @@ int main(int argc, char** argv) {
         title_timer += dt;
         if (title_timer >= 0.5) {
             const double avg_ms = samples_since_title > 0 ? sample_ms_acc / samples_since_title : 0.0;
-            char title[260];
-            std::snprintf(title, sizeof(title),
-                          "Brick Farm [%s, %s, %s%s] sample %d/%d, %.0f ms | Tab mode, L lights, N time, V wind, WASD, Esc, Q",
-                          mode == Mode::Drive ? "drive" : "fly", time_names[int(time_of_day)], wind_names[wind_level],
-                          headlights_on ? ", lights" : "", acc.samples, kMaxSamples, avg_ms);
+            char title[400];
+            if (mode == Mode::Drive && driving_combine) {
+                std::snprintf(title, sizeof(title),
+                              "Combina %s | buncar %.1f / %.1f m3 | siloz %.1f m3 | recoltat %.0f m2 | %.0f km/h%s%s"
+                              " | E pornire, U descarcare, C tractor, WASD, L lumini | %d/%d",
+                              combine.running ? "PORNITA" : "oprita", combine.grain_m3, kTankM3, combine.stored_m3,
+                              combine.harvested_m2, std::fabs(combine.speed) / kBricksPerMeter * 3.6f,
+                              combine.message.empty() ? "" : " | ", combine.message.c_str(), acc.samples, kMaxSamples);
+            } else {
+                std::snprintf(title, sizeof(title),
+                              "Brick Farm [%s, %s, %s%s] sample %d/%d, %.0f ms | Tab mode, C combina, L lights, N time, V wind, WASD, Esc, Q",
+                              mode == Mode::Drive ? "tractor" : "fly", time_names[int(time_of_day)], wind_names[wind_level],
+                              headlights_on ? ", lights" : "", acc.samples, kMaxSamples, avg_ms);
+            }
             SDL_SetWindowTitle(window, title);
             title_timer = 0.0;
             sample_ms_acc = 0.0;

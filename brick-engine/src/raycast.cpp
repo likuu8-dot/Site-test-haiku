@@ -5,7 +5,9 @@
 #include <limits>
 #include <utility>
 
+#include "corn.h"
 #include "detail.h"
+#include "meadow.h"
 
 namespace {
 
@@ -119,8 +121,72 @@ Hit cast_grid(const World& world, const Ray& ray, float max_t) {
 
     float t = t0;
     while (t <= t1) {
+        // Empty chunk of 8 x 8 x 8 bricks: jump to where the ray leaves it.
+        const int sh = World::kChunkShift;
+        if (world.chunk_empty(cell[0] >> sh, cell[1] >> sh, cell[2] >> sh)) {
+            float te = kInf;
+            int ea = -1;
+            for (int a = 0; a < 3; ++a) {
+                if (step[a] == 0) continue;
+                const int face = step[a] > 0 ? ((cell[a] >> sh) + 1) << sh : (cell[a] >> sh) << sh;
+                const float tb = (float(face) - ray.origin[a]) / ray.dir[a];
+                if (tb < te) {
+                    te = tb;
+                    ea = a;
+                }
+            }
+            if (ea < 0 || te > t1) break;
+            int next[3];
+            for (int a = 0; a < 3; ++a) {
+                if (a == ea) {
+                    next[a] = step[a] > 0 ? ((cell[a] >> sh) + 1) << sh : ((cell[a] >> sh) << sh) - 1;
+                } else {
+                    const int lo = (cell[a] >> sh) << sh;
+                    next[a] = std::clamp(int(std::floor(ray.origin[a] + ray.dir[a] * te)), lo, std::min(lo + (1 << sh), dims[a]) - 1);
+                }
+            }
+            if (next[ea] < 0 || next[ea] >= dims[ea]) break;
+            for (int a = 0; a < 3; ++a) {
+                cell[a] = next[a];
+                if (step[a] > 0) t_next[a] = (float(cell[a] + 1) - ray.origin[a]) / ray.dir[a];
+                else if (step[a] < 0) t_next[a] = (float(cell[a]) - ray.origin[a]) / ray.dir[a];
+            }
+            t = te;
+            normal_axis = ea;
+            normal_sign = -float(step[ea]);
+            continue;
+        }
+
         const uint8_t m = world.get(cell[0], cell[1], cell[2]);
-        if (m == Wheat && world.detail) {
+        if (m == Corn && world.corn) {
+            // A brick of the corn field: standing plants, or stubble where it was harvested.
+            if (const DetailBlock* b = world.corn->block(cell[0], cell[1], cell[2])) {
+                const float t_out = std::min({t_next[0], t_next[1], t_next[2], t1});
+                int part = 0;
+                if (trace_block(*b, cell, ray, t, t_out, normal_axis, normal_sign, hit, part)) {
+                    hit.hit = true;
+                    hit.x = cell[0];
+                    hit.y = cell[1];
+                    hit.z = cell[2];
+                    hit.material = world.corn->part_material[part];
+                    return hit;
+                }
+            }
+        } else if (world.meadow && (m == TallGrass || m == FlowerPink || m == FlowerYellow || m == FlowerWhite)) {
+            // Grass blades and flowers.
+            if (const DetailBlock* b = world.meadow->block(m, cell[0], cell[1], cell[2])) {
+                const float t_out = std::min({t_next[0], t_next[1], t_next[2], t1});
+                int part = 0;
+                if (trace_block(*b, cell, ray, t, t_out, normal_axis, normal_sign, hit, part)) {
+                    hit.hit = true;
+                    hit.x = cell[0];
+                    hit.y = cell[1];
+                    hit.z = cell[2];
+                    hit.material = world.meadow->part_material(m, part);
+                    return hit;
+                }
+            }
+        } else if (m == Wheat && world.detail) {
             // A brick of the wheat field: look for a plant in its micro-voxels.
             if (const DetailBlock* b = world.detail->block(cell[0], cell[1], cell[2])) {
                 const float t_out = std::min({t_next[0], t_next[1], t_next[2], t1});

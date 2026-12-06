@@ -32,6 +32,10 @@ public:
         index_.assign(size_t(nx) * size_t(ny) * size_t(nz), 0u);
         pools_.clear();
         pools_.resize(size_t(std::max(1, pools)));
+        // Room for every chunk a pool could ever need, so its list of chunks never moves:
+        // other threads read blocks of a pool while its owner adds chunks.
+        const size_t max_chunks = index_.size() / Pool::kChunk + 1;
+        for (auto& p : pools_) p.chunks.reserve(max_chunks);
     }
     int pools() const { return int(pools_.size()); }
 

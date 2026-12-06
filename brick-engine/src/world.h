@@ -4,8 +4,10 @@
 #include <cstdint>
 #include <vector>
 
-// One brick is a 2.5 cm cube. World coordinates are in brick units.
-inline constexpr float kBrickCm = 2.5f;
+// One brick is a 12.5 cm cube (8 bricks = 1 m). World coordinates are in brick units.
+// Everything in the world is at its real size: the house, the vehicles, the plants, the trees.
+inline constexpr float kBrickCm = 12.5f;
+inline constexpr float kBricksPerMeter = 8.0f;
 
 enum : uint8_t {
     Empty = 0,
@@ -58,18 +60,33 @@ enum : uint8_t {
     FireGlow,     // flames behind the stove door
     Books,        // rows of book spines
     Blocker,      // invisible, solid for the tractor: marks where objects stand
+    // Corn field, grain bins, combine, people.
+    Corn,         // volume of the corn field: its plants are micro-voxels (see corn.h)
+    CornStalk, CornLeaf, CornHusk, CornTassel,
+    CornGrain,    // shelled corn in the combine's tank and the falling stream
+    BinSteel,     // galvanized corrugated steel
+    Concrete,
+    Gravel,
+    CombineGreen, CombineYellow,
+    Skin, Denim, Shirt,
     MaterialCount,
 };
 
 // Dense 3D grid of bricks. Each cell stores a material id (0 = empty).
 // Layout: x is the fastest axis, then z, then y. y is "up".
 class DetailGrid;
+class CornField;
+class Meadow;
 class RayObject;
 
 class World {
 public:
     // Micro-voxels for the Wheat bricks. Without it, Wheat bricks are drawn as solid bricks.
     const DetailGrid* detail = nullptr;
+    // Micro-voxels for the Corn bricks.
+    const CornField* corn = nullptr;
+    // Grass blades and flowers for the TallGrass and Flower bricks.
+    const Meadow* meadow = nullptr;
     // Objects traced in their own space on top of the grid, such as the tractor and the house.
     std::vector<const RayObject*> objects;
 
@@ -84,7 +101,15 @@ public:
     void set(int x, int y, int z, uint8_t material); // ignored outside the grid
     void fill_box(int x0, int y0, int z0, int x1, int y1, int z1, uint8_t material); // inclusive
 
+    // The grid in chunks of 8 x 8 x 8 bricks: rays skip the chunks with nothing in them.
+    static constexpr int kChunkShift = 3;
+    bool chunk_empty(int cx, int cy, int cz) const {
+        return chunk_count_[(size_t(cy) * size_t(cnz_) + size_t(cz)) * size_t(cnx_) + size_t(cx)] == 0;
+    }
+
 private:
     int nx_, ny_, nz_;
+    int cnx_, cny_, cnz_;
     std::vector<uint8_t> cells_;
+    std::vector<uint16_t> chunk_count_; // non-empty cells per chunk
 };

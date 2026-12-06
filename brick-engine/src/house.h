@@ -28,7 +28,7 @@ struct House {
 };
 
 // Where the house stands on the farm, east of the main path, its glass gable facing the field.
-inline const Vec3 kHouseOrigin{270.0f, 1.0f, 22.0f};
+inline const Vec3 kHouseOrigin{560.0f, 1.0f, 60.0f};
 
 House make_barn_house(Vec3 origin);
 

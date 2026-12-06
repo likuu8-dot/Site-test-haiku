@@ -11,6 +11,9 @@ namespace {
 // Sizes in bricks (2.5 cm), from the real tractor (wheelbase 2.90 m, height 3.2 m,
 // rear tyres 2.05 m, front tyres 1.60 m, rear tyres 65 cm wide) at about 1:3.5.
 constexpr float kBaseY = 1.0f;        // world height of the ground the tyres stand on
+// The model is built in units of 8.75 cm (it was made at 1:3.5 of 2.5 cm bricks); a world brick
+// is 12.5 cm, so the model is drawn at 0.7 of its units: 4.9 m long, real size.
+constexpr float kScale = 0.7f;
 constexpr float kMargin = 36.0f;      // keeps the tractor away from the world border
 constexpr float kRearR = 11.75f, kFrontR = 9.1f;   // tyre radius
 constexpr float kRearW = 7.4f, kFrontW = 6.2f;     // tyre width
@@ -288,9 +291,10 @@ TractorModel make_tractor_model() {
 
 bool TractorObject::trace(const Ray& ray, float max_t, Hit& hit) const {
     // Quick test against a sphere around the whole tractor.
-    const Vec3 centre{pose_.x, kBaseY + 19.0f, pose_.z};
+    const Vec3 centre{pose_.x, kBaseY + 19.0f * kScale, pose_.z};
     const Vec3 oc = ray.origin - centre;
-    const float b = dot(oc, ray.dir), c = dot(oc, oc) - kBoundRadius * kBoundRadius;
+    const float radius = kBoundRadius * kScale;
+    const float b = dot(oc, ray.dir), c = dot(oc, oc) - radius * radius;
     const float disc = b * b - c;
     if (disc < 0.0f) return false;
     const float sq = std::sqrt(disc);
@@ -299,11 +303,12 @@ bool TractorObject::trace(const Ray& ray, float max_t, Hit& hit) const {
     // Ray in tractor-local space. All transforms keep lengths, so t stays the same.
     const Frame f = frame_of(pose_.yaw);
     const Vec3 rel = ray.origin - Vec3{pose_.x, kBaseY, pose_.z};
-    const Vec3 lo{dot(rel, f.right), rel.y, dot(rel, f.fwd)};
+    const Vec3 lo = Vec3{dot(rel, f.right), rel.y, dot(rel, f.fwd)} * (1.0f / kScale);
     const Vec3 ld{dot(ray.dir, f.right), ray.dir.y, dot(ray.dir, f.fwd)};
 
+    // In model units distances are 1 / kScale longer.
     bool found = false;
-    float best = max_t;
+    float best = max_t / kScale;
     MicroModel::TraceHit th, best_hit;
     Vec3 best_normal;
     for (const Placement& p : placements(model_, roll_)) {
@@ -321,7 +326,7 @@ bool TractorObject::trace(const Ray& ray, float max_t, Hit& hit) const {
 
     hit = Hit{};
     hit.hit = true;
-    hit.t = best;
+    hit.t = best * kScale;
     hit.material = best_hit.material;
     hit.normal = f.right * best_normal.x + Vec3{0.0f, best_normal.y, 0.0f} + f.fwd * best_normal.z;
     hit.x = best_hit.mx; // model micro-voxel: keeps colour jitter fixed to the tractor
@@ -332,7 +337,7 @@ bool TractorObject::trace(const Ray& ray, float max_t, Hit& hit) const {
 
 bool tractor_collides(const World& w, const TractorModel& tm, const Pose& pose) {
     for (const Vec3& c : tm.collision_points) {
-        const Vec3 q = world_point(pose, c);
+        const Vec3 q = world_point(pose, c * kScale);
         if (is_solid(w.get(int(std::floor(q.x)), int(std::floor(q.y)), int(std::floor(q.z))))) return true;
     }
     return false;
@@ -344,16 +349,17 @@ bool step_tractor(Tractor& t, const World& w, const TractorModel& tm, const Trac
         return v > 0.0f ? std::max(0.0f, v - amount) : std::min(0.0f, v + amount);
     };
     float v = t.speed;
+    // World units: 8 bricks = 1 m. Top speed 25 km/h, reverse 8 km/h.
     if (c.throttle > 0.0f) {
-        v += 18.0f * dt * c.throttle;
+        v += 16.0f * dt * c.throttle;
     } else if (c.throttle < 0.0f) {
         // Reverse is slow. Pressing back while still moving forward brakes first.
-        v += (v > 0.0f ? -30.0f : -10.0f) * dt * (-c.throttle);
+        v += (v > 0.0f ? -40.0f : -12.0f) * dt * (-c.throttle);
     } else {
-        v = toward_zero(v, 5.0f * dt);
+        v = toward_zero(v, 6.0f * dt);
     }
-    if (c.brake) v = toward_zero(v, 40.0f * dt);
-    v = std::clamp(v, -8.0f, 25.0f);
+    if (c.brake) v = toward_zero(v, 50.0f * dt);
+    v = std::clamp(v, -18.0f, 55.0f);
 
     if (v == 0.0f) {
         t.speed = 0.0f;
@@ -361,7 +367,7 @@ bool step_tractor(Tractor& t, const World& w, const TractorModel& tm, const Trac
     }
 
     // Steering: turning needs movement, and reverses direction when driving backwards.
-    const float turn_rate = 1.6f * std::min(1.0f, std::abs(v) / 10.0f);
+    const float turn_rate = 0.9f * std::min(1.0f, std::abs(v) / 10.0f);
     const float yaw = t.pose.yaw - c.steer * turn_rate * dt * (v >= 0.0f ? 1.0f : -1.0f);
 
     Pose next;
@@ -378,7 +384,7 @@ bool step_tractor(Tractor& t, const World& w, const TractorModel& tm, const Trac
 
     t.pose = next;
     t.speed = v;
-    t.roll += v * dt;
+    t.roll += v * dt / kScale;
     return true;
 }
 
@@ -388,7 +394,7 @@ std::vector<SpotLight> headlights(const Pose& pose) {
     // A little in front of the headlight voxels in the nose of the bonnet.
     for (const float lateral : {-3.0f, 3.0f}) {
         SpotLight l;
-        l.position = world_point(pose, Vec3{lateral, 16.3f, 27.3f});
+        l.position = world_point(pose, Vec3{lateral, 16.3f, 27.3f} * kScale);
         l.direction = normalize(f.fwd + Vec3{0.0f, -0.12f, 0.0f});
         lights.push_back(l);
     }

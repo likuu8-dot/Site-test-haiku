@@ -5,8 +5,8 @@
 //                    mouse orbits the camera around the tractor.
 //   Fly              W/A/S/D move relative to the view, Space/Shift up and down,
 //                    mouse looks around.
-// Both modes:  L = headlights, N = dusk / day, Ctrl = faster in fly mode,
-//              Esc = release/capture mouse, Q = quit.
+// Both modes:  L = headlights, N = day / golden hour / dusk, Ctrl = faster in fly mode,
+//              N = day / golden hour / dusk, Esc = release/capture mouse, Q = quit.
 // The image refines while the camera and the scene stay still.
 
 #include <SDL.h>
@@ -31,6 +31,7 @@ constexpr float kFlySpeed = 40.0f;            // bricks per second (100 cm/s)
 constexpr float kMouseSensitivity = 0.0025f;  // radians per pixel
 constexpr float kMaxPitch = 1.5f;
 constexpr int kMaxSamples = 256;              // progressive refinement limit
+constexpr const char* time_names[] = {"day", "golden hour", "dusk"};
 
 // Free camera. Yaw turns around the Y axis, pitch looks up or down.
 // right() matches the renderer convention: right = cross(forward, up).
@@ -145,7 +146,7 @@ int main(int argc, char** argv) {
     enum class Mode { Drive, Fly };
     Mode mode = Mode::Drive;
     bool headlights_on = false;
-    bool dusk = false;
+    TimeOfDay time_of_day = TimeOfDay::Day;
     bool lighting_changed = false;
     float orbit = 0.0f;
     FlyCamera fly;
@@ -202,7 +203,7 @@ int main(int argc, char** argv) {
                                 lighting_changed = true;
                                 break;
                             case SDLK_n:
-                                dusk = !dusk;
+                                time_of_day = TimeOfDay((int(time_of_day) + 1) % 3);
                                 lighting_changed = true;
                                 break;
                             default:
@@ -272,8 +273,7 @@ int main(int argc, char** argv) {
         }
 
         // Lights and time of day. Headlights follow the tractor, so they are set every frame.
-        settings.sun_scale = dusk ? 0.10f : 1.0f;
-        settings.sky_scale = dusk ? 0.22f : 1.0f;
+        settings.lighting = lighting_for(time_of_day);
         settings.headlight_emission = headlights_on ? 6.0f : 0.0f;
         settings.spot_lights = headlights_on ? headlights(tractor.pose) : std::vector<SpotLight>{};
 
@@ -307,9 +307,9 @@ int main(int argc, char** argv) {
             const double avg_ms = samples_since_title > 0 ? sample_ms_acc / samples_since_title : 0.0;
             char title[220];
             std::snprintf(title, sizeof(title),
-                          "Brick Farm [%s%s%s] sample %d/%d, %.0f ms | Tab mode, L lights, N dusk, WASD, Esc, Q",
-                          mode == Mode::Drive ? "drive" : "fly", headlights_on ? ", lights" : "",
-                          dusk ? ", dusk" : "", acc.samples, kMaxSamples, avg_ms);
+                          "Brick Farm [%s, %s%s] sample %d/%d, %.0f ms | Tab mode, L lights, N time, WASD, Esc, Q",
+                          mode == Mode::Drive ? "drive" : "fly", time_names[int(time_of_day)],
+                          headlights_on ? ", lights" : "", acc.samples, kMaxSamples, avg_ms);
             SDL_SetWindowTitle(window, title);
             title_timer = 0.0;
             sample_ms_acc = 0.0;

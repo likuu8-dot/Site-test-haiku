@@ -61,7 +61,7 @@ Modul implicit este **Drive**. Tab comută între Drive și Fly.
 | Ctrl (ținut) | | mișcare de 3 ori mai rapidă |
 | Mouse | orbitează camera în jurul tractorului | privește în jur |
 
-Global: **L** aprinde / stinge farurile, **N** trece între zi și amurg, **Esc** eliberează / recaptează mouse-ul, **Q** iese.
+Global: **L** aprinde / stinge farurile, **N** trece între lumina de zi, apusul de soare (golden hour) și amurg, **Esc** eliberează / recaptează mouse-ul, **Q** iese.
 
 Tractorul se oprește la garduri și la alte obiecte solide. Florile sunt călcate, nu opresc tractorul.
 
@@ -73,7 +73,7 @@ Al treilea argument este un număr de cadre după care se închide, pentru teste
 - Tractor: `make_tractor()` în `src/tractor.cpp`, iar punctul de start este `Pose{170, 230, 0}` în `src/viewer.cpp`.
 - Vegetația și copacii: funcțiile `oak`, `pine`, `birch` și zonele rezervate în `src/farm.cpp`.
 - Orizontul: `terrain_height()` în `src/renderer.cpp`.
-- Lumină: `kSunDir`, `kSunColor`, `kSunCone` (umbre moi) și `kZenith`/`kHorizon` în `src/renderer.cpp`.
+- Lumină: presetele zilei în `lighting_for()` din `src/renderer.cpp` (direcția soarelui, culoarea, mărimea discului pentru umbre și culorile cerului).
 - Ceață: `fog_density` în `RenderSettings`.
 - Culori: `albedo_of()` în `src/renderer.cpp`.
 - Viteza tractorului: `step_tractor()` în `src/tractor.cpp`.

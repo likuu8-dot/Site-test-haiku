@@ -21,6 +21,19 @@ struct SpotLight {
     float cos_cone = 0.7f;                   // cosine of the cone half-angle
 };
 
+// Light of a time of day: sun position and colour, sun disc size and sky colours.
+struct Lighting {
+    Vec3 sun_dir;                 // unit vector towards the sun
+    Vec3 sun_color;               // sun irradiance
+    float sun_cone = 0.009f;      // angular radius of the sun (radians): controls shadow softness
+    Vec3 zenith;                  // sky colour straight up
+    Vec3 horizon;                 // sky colour at the horizon
+    Vec3 sky_average;             // average sky radiance, used for ambient light
+};
+
+enum class TimeOfDay { Day, GoldenHour, Dusk };
+Lighting lighting_for(TimeOfDay t);
+
 struct RenderSettings {
     int width = 800;
     int height = 600;
@@ -28,8 +41,7 @@ struct RenderSettings {
     int threads = 0;            // 0 = hardware concurrency
     float fog_density = 0.0007f; // per brick, higher = thicker haze
     float exposure = 1.0f;
-    float sun_scale = 1.0f;     // 1 = day, small values = dusk
-    float sky_scale = 1.0f;
+    Lighting lighting = lighting_for(TimeOfDay::Day);
     float headlight_emission = 0.0f; // glow of the Headlight voxels, 0 = off
     std::vector<SpotLight> spot_lights;
 };

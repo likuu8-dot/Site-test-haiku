@@ -14,14 +14,6 @@ namespace {
 constexpr float kPi = 3.14159265358979f;
 constexpr float kSelfOffset = 1e-3f; // 2.5 mm, avoids re-hitting the surface we start on
 constexpr float kFar = 1e30f;
-constexpr float kSunCone = 0.035f;   // angular radius of the sun: controls shadow softness
-
-// Lighting setup: late-afternoon sun from the south-east, blue sky, warm sunlight.
-const Vec3 kSunDir = normalize(Vec3{0.45f, 0.62f, 0.35f}); // towards the sun, about 38 degrees up
-const Vec3 kSunColor{3.2f, 2.8f, 2.2f};                    // sun irradiance (warm)
-const Vec3 kZenith{0.20f, 0.40f, 0.85f};
-const Vec3 kHorizon{0.75f, 0.84f, 0.95f};
-const Vec3 kSkyAverage{0.55f, 0.62f, 0.75f};               // rough average sky radiance
 const Vec3 kHeadlightColor{1.0f, 0.95f, 0.75f};
 
 // Terrain beyond the farm. The farm footprint is 384 x 384 centred at (192, 192).
@@ -97,22 +89,23 @@ Vec3 cosine_hemisphere(Vec3 n, Rng& rng) {
 }
 
 // Random direction inside the sun's cone. Averaging these gives soft penumbras.
-Vec3 sun_direction_sample(Rng& rng) {
+Vec3 sun_direction_sample(const Lighting& L, Rng& rng) {
     Vec3 t, b;
-    onb(kSunDir, t, b);
-    const float r = kSunCone * std::sqrt(rng.next());
+    onb(L.sun_dir, t, b);
+    const float r = L.sun_cone * std::sqrt(rng.next());
     const float phi = 2.0f * kPi * rng.next();
-    return normalize(kSunDir + t * (r * std::cos(phi)) + b * (r * std::sin(phi)));
+    return normalize(L.sun_dir + t * (r * std::cos(phi)) + b * (r * std::sin(phi)));
 }
 
 // Sky radiance seen in direction d: gradient, bright sun disc and a soft glow around it.
 Vec3 sky(Vec3 d, const RenderSettings& s) {
     const float up = std::clamp(d.y, 0.0f, 1.0f);
-    Vec3 c = kHorizon * (1.0f - std::sqrt(up)) + kZenith * std::sqrt(up);
-    const float sd = std::max(0.0f, dot(d, kSunDir));
-    c = c + kSunColor * (std::pow(sd, 2000.0f) * 40.0f * s.sun_scale) +
-        Vec3{1.0f, 0.9f, 0.7f} * (std::pow(sd, 12.0f) * 0.25f * s.sun_scale);
-    return c * s.sky_scale;
+    const Lighting& L = s.lighting;
+    Vec3 c = L.horizon * (1.0f - std::sqrt(up)) + L.zenith * std::sqrt(up);
+    const float sd = std::max(0.0f, dot(d, L.sun_dir));
+    const float disc = std::pow(sd, 2000.0f) * 40.0f;   // sun disc
+    const float glow = std::pow(sd, 12.0f) * 0.25f;      // warm halo around it
+    return c + L.sun_color * disc + Vec3{1.0f, 0.9f, 0.7f} * glow;
 }
 
 float smoothstep(float a, float b, float x) {
@@ -160,19 +153,20 @@ Vec3 miss_radiance(Vec3 origin, Vec3 dir, const RenderSettings& s) {
     const float h = terrain_height(p.x, p.z);
     const Vec3 albedo = h > 60.0f ? Vec3{0.07f, 0.17f, 0.08f} : Vec3{0.18f, 0.34f, 0.12f}; // forest or meadow
 
-    const float ndl = std::max(0.0f, dot(n, kSunDir));
-    const Vec3 lit = kSunColor * (ndl * s.sun_scale / kPi) + kSkyAverage * (0.5f * s.sky_scale);
+    const Lighting& L = s.lighting;
+    const float ndl = std::max(0.0f, dot(n, L.sun_dir));
+    const Vec3 lit = L.sun_color * (ndl / kPi) + L.sky_average * 0.5f;
     const float fog = 1.0f - std::exp(-s.fog_density * t);
-    return mul(albedo, lit) * (1.0f - fog) + kHorizon * s.sky_scale * fog;
+    return mul(albedo, lit) * (1.0f - fog) + L.horizon * fog;
 }
 
 // Direct sun on a diffuse surface (Lambert with 1/pi), with one soft-shadow ray.
 Vec3 sun_term(const World& w, Vec3 p, Vec3 n, Rng& rng, const RenderSettings& s) {
-    const Vec3 l = sun_direction_sample(rng);
+    const Vec3 l = sun_direction_sample(s.lighting, rng);
     const float ndl = dot(n, l);
     if (ndl <= 0.0f) return {};
     if (cast_ray(w, Ray{p, l}, kFar).hit) return {};
-    return kSunColor * (ndl * s.sun_scale / kPi);
+    return s.lighting.sun_color * (ndl / kPi);
 }
 
 // Light from a spot light (headlight) with inverse-square falloff and a shadow ray.
@@ -200,7 +194,7 @@ Vec3 trace_path(const World& w, const Ray& ray, const RenderSettings& s, Rng& rn
     if (length(hit.normal) == 0.0f) return {}; // started inside a brick
 
     const float fog = 1.0f - std::exp(-s.fog_density * hit.t);
-    const auto haze = [&](Vec3 c) { return c * (1.0f - fog) + kHorizon * s.sky_scale * fog; };
+    const auto haze = [&](Vec3 c) { return c * (1.0f - fog) + s.lighting.horizon * fog; };
 
     if (hit.material == Headlight && s.headlight_emission > 0.0f)
         return haze(kHeadlightColor * s.headlight_emission);
@@ -220,7 +214,7 @@ Vec3 trace_path(const World& w, const Ray& ray, const RenderSettings& s, Rng& rn
     } else if (length(bounce.normal) > 0.0f) {
         const Vec3 n2 = bounce.normal;
         const Vec3 p2 = p + d * bounce.t + n2 * kSelfOffset;
-        incoming = mul(albedo_of(bounce.material), sun_term(w, p2, n2, rng, s) + kSkyAverage * (0.5f * s.sky_scale));
+        incoming = mul(albedo_of(bounce.material), sun_term(w, p2, n2, rng, s) + s.lighting.sky_average * 0.5f);
     }
 
     return haze(mul(albedo, direct + incoming));
@@ -237,6 +231,41 @@ uint8_t to_byte(float c) {
 }
 
 } // namespace
+
+Lighting lighting_for(TimeOfDay t) {
+    Lighting L;
+    switch (t) {
+        case TimeOfDay::Day:
+            // Late-afternoon sun about 38 degrees up, from the south-east. Blue sky.
+            L.sun_dir = normalize(Vec3{0.45f, 0.62f, 0.35f});
+            L.sun_color = Vec3{3.2f, 2.8f, 2.2f};
+            L.sun_cone = 0.009f;
+            L.zenith = Vec3{0.20f, 0.40f, 0.85f};
+            L.horizon = Vec3{0.75f, 0.84f, 0.95f};
+            L.sky_average = Vec3{0.55f, 0.62f, 0.75f};
+            break;
+        case TimeOfDay::GoldenHour:
+            // Summer afternoon, sun about 30 degrees up in the west-south-west.
+            // Warm, low light and long, clean shadows.
+            L.sun_dir = normalize(Vec3{-0.66f, 0.50f, 0.56f});
+            L.sun_color = Vec3{5.0f, 3.2f, 1.5f};
+            L.sun_cone = 0.009f;
+            L.zenith = Vec3{0.30f, 0.52f, 0.92f};
+            L.horizon = Vec3{1.00f, 0.74f, 0.48f};
+            L.sky_average = Vec3{0.34f, 0.38f, 0.48f};
+            break;
+        case TimeOfDay::Dusk:
+            // The dusk look used so far: dim sun, low light, dark sky.
+            L.sun_dir = normalize(Vec3{0.45f, 0.62f, 0.35f});
+            L.sun_color = Vec3{0.32f, 0.28f, 0.22f};
+            L.sun_cone = 0.035f;
+            L.zenith = Vec3{0.20f, 0.40f, 0.85f} * 0.22f;
+            L.horizon = Vec3{0.75f, 0.84f, 0.95f} * 0.22f;
+            L.sky_average = Vec3{0.55f, 0.62f, 0.75f} * 0.22f;
+            break;
+    }
+    return L;
+}
 
 void accumulate(const World& world, const Camera& cam, const RenderSettings& s, Accumulator& acc, int spp) {
     if (acc.width != s.width || acc.height != s.height) acc.reset(s.width, s.height);
